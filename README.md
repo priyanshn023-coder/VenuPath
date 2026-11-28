@@ -1,6 +1,6 @@
 # VenuPath
 
-Smart Indoor Navigation & Discovery Platform
+Smart Indoor Navigation &amp; Discovery Platform
 
 # DMart Navigator
 
