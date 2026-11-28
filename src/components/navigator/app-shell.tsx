@@ -16,15 +16,31 @@ import {
   Navigation,
   ShoppingBasket,
   LogOut,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SmoothInput } from "@/components/ui/skiper-ui/skiper106";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/skiper-ui/skiper101";
 import { useNavigator } from "@/context/navigator-context";
+import { demoStores } from "@/data/store-layout";
+import { Notch, type NotchItem } from "@/components/ui/notch";
 import { toast } from "sonner";
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { list, user, authUser, role, signOut, catalogStatus, catalogError, layout } =
-    useNavigator();
+  const {
+    list,
+    user,
+    authUser,
+    role,
+    signOut,
+    catalogStatus,
+    catalogError,
+    layout,
+    theme,
+    setTheme,
+    selectedStoreId,
+    setSelectedStoreId,
+  } = useNavigator();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -36,6 +52,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { to: "/map" as const, label: "Store Map", icon: Map },
     { to: "/shopping-list" as const, label: "My Shopping List", icon: ClipboardList },
     { to: "/categories" as const, label: "Categories", icon: Shapes },
+  ];
+  const settingsItems: NotchItem[] = [
+    {
+      id: "theme",
+      label: "Theme",
+      icon: theme === "dark" ? <Moon /> : <Sun />,
+      options: [
+        { id: "light", label: "Light", icon: <Sun /> },
+        { id: "dark", label: "Dark", icon: <Moon /> },
+      ],
+      value: theme,
+      onChange: (value) => setTheme(value as "light" | "dark"),
+    },
+    {
+      id: "store",
+      label: "Store",
+      icon: <MapPin />,
+      options: demoStores.map((item) => ({ id: item.id, label: item.name })),
+      value: selectedStoreId,
+      onChange: setSelectedStoreId,
+    },
   ];
   return (
     <>
@@ -153,6 +190,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             />
           </form>
           <div className="header-actions">
+            <Notch items={settingsItems} align="end" className="header-notch" />
             <Button variant="ghost" size="icon" asChild title="My shopping list">
               <Link to="/shopping-list" className="relative">
                 <ShoppingBasket />

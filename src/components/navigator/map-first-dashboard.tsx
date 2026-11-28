@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import storeHero from "@/assets/dmart-store-hero.png";
 import { useNavigator } from "@/context/navigator-context";
 import { getRouteMetrics } from "@/data/navigation";
 import { searchProducts } from "@/services/mock-data";
@@ -62,29 +63,36 @@ export function Dashboard() {
 
   return (
     <div className="navigator-home">
-      <section className="navigator-home-intro">
-        <div>
-          <div className="navigator-live-label">
-            <span /> STORE MAP IS LIVE
-          </div>
-          <h1>
-            Find it. Follow it. <em>Done.</em>
-          </h1>
-          <p>
-            Welcome{user ? `, ${user.split(" ")[0]}` : ""}. Your store, mapped down to the shelf.
-          </p>
-        </div>
-        <div className="navigator-store-status">
-          <span className="navigator-status-icon">
-            <MapPin />
-          </span>
+      <section className="navigator-home-hero">
+        <img
+          key={layout.store.id}
+          src={storeHero}
+          alt="Bright, welcoming grocery aisles with fresh produce at a DMart demo store"
+        />
+        <div className="navigator-home-intro">
           <div>
-            <strong>{layout.store.name}</strong>
-            <span>{layout.store.address}</span>
+            <div className="navigator-live-label">
+              <span /> STORE MAP IS LIVE
+            </div>
+            <h1>
+              Find it. Follow it. <em>Done.</em>
+            </h1>
+            <p>
+              Welcome{user ? `, ${user.split(" ")[0]}` : ""}. Your store, mapped down to the shelf.
+            </p>
           </div>
-          <span className="navigator-open">
-            <Clock3 /> Open
-          </span>
+          <div className="navigator-store-status">
+            <span className="navigator-status-icon">
+              <MapPin />
+            </span>
+            <div>
+              <strong>{layout.store.name}</strong>
+              <span>{layout.store.address} · demo layout</span>
+            </div>
+            <span className="navigator-open">
+              <Clock3 /> Open
+            </span>
+          </div>
         </div>
       </section>
 

@@ -38,7 +38,7 @@ export interface StoreLayout {
 
 export const store: StoreInfo = {
   id: "demo-store",
-  name: "DMart Demo Store",
+  name: "DMart Vijay Nagar",
   address: "Vijay Nagar, Indore",
   hours: "9:00 AM – 10:00 PM",
   entrance: { x: 95, y: 555 },
@@ -46,6 +46,14 @@ export const store: StoreInfo = {
   width: 800,
   height: 610,
 };
+
+export const demoStores: StoreInfo[] = [
+  store,
+  { ...store, id: "demo-palasia", name: "DMart Palasia", address: "Palasia, Indore" },
+  { ...store, id: "demo-rau", name: "DMart Rau", address: "Rau, Indore" },
+  { ...store, id: "demo-nipania", name: "DMart Nipania", address: "Nipania, Indore" },
+  { ...store, id: "demo-bhawarkua", name: "DMart Bhawarkua", address: "Bhawarkua, Indore" },
+];
 const sections = [
   "Fresh Produce",
   "Snacks & Noodles",

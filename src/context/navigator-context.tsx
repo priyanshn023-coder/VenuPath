@@ -3,7 +3,7 @@ import type { User } from "@supabase/supabase-js";
 import { toast } from "sonner";
 import { initialCategories, type Category } from "@/data/categories";
 import { initialProducts, type Product } from "@/data/products";
-import { getLocation, initialLayout, type StoreLayout } from "@/data/store-layout";
+import { demoStores, getLocation, initialLayout, type StoreLayout } from "@/data/store-layout";
 import {
   addListItem,
   mergeShoppingLists,
@@ -25,6 +25,8 @@ import { getSupabaseClient } from "@/lib/supabase";
 import type { UserRole } from "@/lib/database.types";
 
 type CatalogStatus = "loading" | "ready" | "preview" | "error";
+type AppTheme = "light" | "dark";
+const defaultDemoStore = demoStores[0]!;
 
 interface NavigatorState {
   products: Product[];
@@ -38,6 +40,10 @@ interface NavigatorState {
   catalogStatus: CatalogStatus;
   catalogError: string | null;
   layout: StoreLayout;
+  theme: AppTheme;
+  setTheme: (theme: AppTheme) => void;
+  selectedStoreId: string;
+  setSelectedStoreId: (storeId: string) => void;
   signUp: (email: string, password: string, displayName: string) => Promise<boolean>;
   signIn: (email: string, password: string) => Promise<UserRole>;
   signOut: () => Promise<void>;
@@ -98,10 +104,51 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
   const [accountLoading, setAccountLoading] = useState(false);
   const [catalogStatus, setCatalogStatus] = useState<CatalogStatus>("loading");
   const [catalogError, setCatalogError] = useState<string | null>(null);
-  const [layout, setLayout] = useState<StoreLayout>(initialLayout);
+  const [catalogLayout, setCatalogLayout] = useState<StoreLayout>(initialLayout);
+  const [theme, setTheme] = useState<AppTheme>("light");
+  const [selectedStoreId, setSelectedStoreId] = useState(defaultDemoStore.id);
+  const selectedStore = demoStores.find((item) => item.id === selectedStoreId) ?? defaultDemoStore;
+  const layout: StoreLayout = {
+    ...catalogLayout,
+    store: { ...catalogLayout.store, ...selectedStore },
+  };
   const listRef = useRef<ListItem[]>([]);
   const listIdRef = useRef<string | null>(null);
+  const themePreferenceLoaded = useRef(false);
+  const storePreferenceLoaded = useRef(false);
   const listSaveQueue = useRef<Promise<void>>(Promise.resolve());
+
+  useEffect(() => {
+    if (!themePreferenceLoaded.current) {
+      themePreferenceLoaded.current = true;
+      const saved = window.localStorage.getItem("dmart-theme");
+      const initial =
+        saved === "light" || saved === "dark"
+          ? saved
+          : window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+      if (initial !== theme) {
+        setTheme(initial);
+        return;
+      }
+    }
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    document.documentElement.style.colorScheme = theme;
+    window.localStorage.setItem("dmart-theme", theme);
+  }, [theme]);
+
+  useEffect(() => {
+    if (!storePreferenceLoaded.current) {
+      storePreferenceLoaded.current = true;
+      const saved = window.localStorage.getItem("dmart-store-id");
+      if (demoStores.some((item) => item.id === saved) && saved !== selectedStoreId) {
+        setSelectedStoreId(saved!);
+        return;
+      }
+    }
+    window.localStorage.setItem("dmart-store-id", selectedStoreId);
+  }, [selectedStoreId]);
 
   useEffect(() => {
     let active = true;
@@ -134,7 +181,7 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
         if (!active) return;
         setProducts(snapshot.products);
         setCategories(snapshot.categories);
-        setLayout(snapshot.layout);
+        setCatalogLayout(snapshot.layout);
         setCatalogStatus("ready");
         setCatalogError(null);
       })
@@ -276,6 +323,10 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
     catalogStatus,
     catalogError,
     layout,
+    theme,
+    setTheme,
+    selectedStoreId,
+    setSelectedStoreId,
     signUp: async (email, password, displayName) => {
       const { data, error } = await getSupabaseClient().auth.signUp({
         email,

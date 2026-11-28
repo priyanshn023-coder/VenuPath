@@ -558,16 +558,6 @@ export function StoreMap({
             <button
               type="button"
               className="map-fullscreen-control"
-              aria-label="Rotate map"
-              title="Rotate map"
-              onClick={() => setRotation((current) => (current + 90) % 360)}
-            >
-              <Compass />
-              <span>Rotate</span>
-            </button>
-            <button
-              type="button"
-              className="map-fullscreen-control"
               aria-label="Recenter to current location"
               title="Recenter to current location"
               onClick={() => {
