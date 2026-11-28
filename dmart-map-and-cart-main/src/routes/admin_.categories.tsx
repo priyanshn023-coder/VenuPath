@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CategoryManagement } from "@/components/navigator/admin-views";
+import { AdminGuard } from "@/components/navigator/admin-guard";
 import { pageHead } from "@/lib/page-head";
 export const Route = createFileRoute("/admin_/categories")({
   head: () =>
@@ -7,5 +8,9 @@ export const Route = createFileRoute("/admin_/categories")({
   component: Page,
 });
 function Page() {
-  return <CategoryManagement />;
+  return (
+    <AdminGuard>
+      <CategoryManagement />
+    </AdminGuard>
+  );
 }

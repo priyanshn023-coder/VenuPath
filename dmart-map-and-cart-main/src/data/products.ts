@@ -30,9 +30,12 @@ export interface Product {
   size: string;
   aisle: number;
   shelf: number;
+  imageKey: string;
   image: string;
   description: string;
+  isActive: boolean;
   available: boolean;
+  stockQuantity: number | null;
   coordinates: { x: number; y: number };
 }
 type ProductSeed = [string, string, string, number, string, number, number, string];
@@ -107,8 +110,11 @@ export const initialProducts: Product[] = seeds.map((s, i) => ({
   size: s[4],
   aisle: s[5],
   shelf: s[6],
+  imageKey: s[7],
   image: images[s[7]] ?? milk,
-  description: `${s[0]} is a familiar everyday essential from ${s[1]}. Find this ${s[4]} pack in our demo store. Product photos are representative; prices and availability are for demonstration.`,
+  description: `${s[0]} is an everyday essential from ${s[1]}. Check the store catalogue for current pricing, availability, and location. Product imagery is illustrative.`,
+  isActive: true,
   available: i !== 53,
+  stockQuantity: null,
   coordinates: getLocation(s[5], s[6]),
 }));

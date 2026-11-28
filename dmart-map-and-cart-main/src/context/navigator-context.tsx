@@ -1,37 +1,415 @@
-import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
-import { initialProducts, type Product } from '@/data/products';
-import { initialCategories, type Category } from '@/data/categories';
-import { addListItem, updateQuantity, type ListItem } from '@/services/mock-data';
-import { getLocation } from '@/data/store-layout';
-import { toast } from 'sonner';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import type { User } from "@supabase/supabase-js";
+import { toast } from "sonner";
+import { initialCategories, type Category } from "@/data/categories";
+import { initialProducts, type Product } from "@/data/products";
+import { getLocation, initialLayout, type StoreLayout } from "@/data/store-layout";
+import {
+  addListItem,
+  mergeShoppingLists,
+  updateQuantity,
+  type ListItem,
+} from "@/services/mock-data";
+import {
+  archiveProduct,
+  deleteCategory as persistCategoryDelete,
+  fetchAccountSnapshot,
+  fetchCatalogSnapshot,
+  fetchShoppingList,
+  saveCategory as persistCategory,
+  saveProduct as persistProduct,
+  saveShoppingList,
+  updateAccountProfile,
+} from "@/services/supabase-data";
+import { getSupabaseClient } from "@/lib/supabase";
+import type { UserRole } from "@/lib/database.types";
+
+type CatalogStatus = "loading" | "ready" | "preview" | "error";
+
 interface NavigatorState {
-  products: Product[]; categories: Category[]; list: ListItem[]; user: string;
-  addToList: (id: string) => void; removeFromList: (id: string) => void;
-  setQuantity: (id: string, quantity: number) => void; toggleCompleted: (id: string) => void;
-  saveProduct: (p: Product) => void; deleteProduct: (id: string) => void;
-  saveCategory: (c: Category) => void; deleteCategory: (id: string) => void;
-  setUser: (name: string, remember?: boolean) => void;
+  products: Product[];
+  categories: Category[];
+  list: ListItem[];
+  user: string;
+  authUser: User | null;
+  role: UserRole | null;
+  authReady: boolean;
+  accountLoading: boolean;
+  catalogStatus: CatalogStatus;
+  catalogError: string | null;
+  layout: StoreLayout;
+  signUp: (email: string, password: string, displayName: string) => Promise<boolean>;
+  signIn: (email: string, password: string) => Promise<UserRole>;
+  signOut: () => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
+  updateProfile: (displayName: string) => Promise<void>;
+  addToList: (id: string) => void;
+  removeFromList: (id: string) => void;
+  setQuantity: (id: string, quantity: number) => void;
+  toggleCompleted: (id: string) => void;
+  saveProduct: (product: Product) => Promise<boolean>;
+  deleteProduct: (id: string) => Promise<boolean>;
+  saveCategory: (category: Category) => Promise<boolean>;
+  deleteCategory: (id: string) => Promise<boolean>;
 }
+
 const NavigatorContext = createContext<NavigatorState | null>(null);
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : "An unexpected error occurred.";
+}
+
+function readGuestList(): ListItem[] {
+  const raw = localStorage.getItem("dmart-shopping-list");
+  if (!raw) return [];
+
+  try {
+    const data: unknown = JSON.parse(raw);
+    if (!Array.isArray(data)) throw new Error("The saved list has an invalid format.");
+
+    return data.filter(
+      (item): item is ListItem =>
+        typeof item === "object" &&
+        item !== null &&
+        "productId" in item &&
+        typeof item.productId === "string" &&
+        "quantity" in item &&
+        typeof item.quantity === "number" &&
+        Number.isInteger(item.quantity) &&
+        item.quantity >= 1 &&
+        "completed" in item &&
+        typeof item.completed === "boolean",
+    );
+  } catch (error) {
+    localStorage.removeItem("dmart-shopping-list");
+    toast.error(`The saved guest list could not be read: ${errorMessage(error)}`);
+    return [];
+  }
+}
+
 export function NavigatorProvider({ children }: { children: ReactNode }) {
   const [products, setProducts] = useState(initialProducts);
   const [categories, setCategories] = useState(initialCategories);
   const [list, setList] = useState<ListItem[]>([]);
-  const [user,setUser] = useState('');
-  const [rememberUser,setRememberUser] = useState(true);
-  const [ready,setReady] = useState(false);
-  useEffect(() => { try { const raw = localStorage.getItem('dmart-shopping-list'); if (raw) { const data: unknown = JSON.parse(raw); if (Array.isArray(data)) setList(data.filter((i): i is ListItem => typeof i === 'object' && i !== null && 'productId' in i && typeof i.productId === 'string' && 'quantity' in i && typeof i.quantity === 'number' && i.quantity >= 1 && 'completed' in i && typeof i.completed === 'boolean')); } setUser(localStorage.getItem('dmart-demo-user') ?? ''); } catch { /* A corrupt demo list starts empty. */ } setReady(true); },[]);
-  useEffect(() => { if (ready) { localStorage.setItem('dmart-shopping-list',JSON.stringify(list)); if (rememberUser) localStorage.setItem('dmart-demo-user',user); else localStorage.removeItem('dmart-demo-user'); } },[list,user,ready,rememberUser]);
-  const value: NavigatorState = { products,categories,list,user,setUser: (name,remember=true) => {setRememberUser(remember);setUser(name);},
-    addToList: id => { setList(items => addListItem(items,id)); toast.success('Added to your shopping list'); },
-    removeFromList: id => setList(items => items.filter(i => i.productId !== id)),
-    setQuantity: (id,q) => setList(items => updateQuantity(items,id,q)),
-    toggleCompleted: id => setList(items => items.map(i => i.productId === id ? {...i,completed: !i.completed} : i)),
-    saveProduct: p => setProducts(items => { const product = {...p, coordinates: getLocation(p.aisle,p.shelf)}; return items.some(i => i.id === p.id) ? items.map(i => i.id === p.id ? product : i) : [...items,product]; }),
-    deleteProduct: id => { setProducts(items => items.filter(i => i.id !== id)); setList(items => items.filter(i => i.productId !== id)); },
-    saveCategory: c => setCategories(items => items.some(i => i.id === c.id) ? items.map(i => i.id === c.id ? c : i) : [...items,c]),
-    deleteCategory: id => { if (products.some(p => p.category === id)) { toast.error('Reassign products before deleting this category'); return; } setCategories(items => items.filter(i => i.id !== id)); },
+  const [user, setUser] = useState("");
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [role, setRole] = useState<UserRole | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [accountLoading, setAccountLoading] = useState(false);
+  const [catalogStatus, setCatalogStatus] = useState<CatalogStatus>("loading");
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [layout, setLayout] = useState<StoreLayout>(initialLayout);
+  const listRef = useRef<ListItem[]>([]);
+  const listIdRef = useRef<string | null>(null);
+  const listSaveQueue = useRef<Promise<void>>(Promise.resolve());
+
+  useEffect(() => {
+    let active = true;
+    listRef.current = readGuestList();
+    setList(listRef.current);
+    localStorage.removeItem("dmart-demo-user");
+
+    let client;
+    try {
+      client = getSupabaseClient();
+    } catch (error) {
+      if (active) {
+        setCatalogStatus("preview");
+        setCatalogError(errorMessage(error));
+        setAuthReady(true);
+      }
+      return () => {
+        active = false;
+      };
+    }
+
+    const {
+      data: { subscription },
+    } = client.auth.onAuthStateChange((_event, session) => {
+      if (active) setAuthUser(session?.user ?? null);
+    });
+
+    void fetchCatalogSnapshot()
+      .then((snapshot) => {
+        if (!active) return;
+        setProducts(snapshot.products);
+        setCategories(snapshot.categories);
+        setLayout(snapshot.layout);
+        setCatalogStatus("ready");
+        setCatalogError(null);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setProducts([]);
+        setCategories([]);
+        setCatalogStatus("error");
+        setCatalogError(errorMessage(error));
+      });
+
+    void client.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (error) throw error;
+        if (active) {
+          setAuthUser(data.session?.user ?? null);
+          setAuthReady(true);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setCatalogError(errorMessage(error));
+        setAuthReady(true);
+        toast.error(`Could not restore your Supabase session: ${errorMessage(error)}`);
+      });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!authReady) return;
+
+    let active = true;
+    listIdRef.current = null;
+
+    if (!authUser) {
+      setUser("");
+      setRole(null);
+      setAccountLoading(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    setAccountLoading(true);
+    void Promise.all([fetchAccountSnapshot(authUser), fetchShoppingList(authUser.id)])
+      .then(async ([account, accountList]) => {
+        const guestList = readGuestList();
+        const mergedList = mergeShoppingLists(accountList.items, guestList);
+        if (guestList.length) await saveShoppingList(accountList.listId, mergedList);
+        if (!active) return;
+
+        listIdRef.current = accountList.listId;
+        listRef.current = mergedList;
+        setList(mergedList);
+        setUser(account.displayName);
+        setRole(account.role);
+        if (guestList.length) localStorage.removeItem("dmart-shopping-list");
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setUser(authUser.email?.split("@")[0] ?? "Shopper");
+        setRole("customer");
+        listRef.current = readGuestList();
+        setList(listRef.current);
+        toast.error(`Could not load your account data: ${errorMessage(error)}`);
+      })
+      .finally(() => {
+        if (active) setAccountLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [authReady, authUser]);
+
+  useEffect(() => {
+    if (!authReady || authUser) return;
+
+    try {
+      localStorage.setItem("dmart-shopping-list", JSON.stringify(list));
+    } catch (error) {
+      toast.error(`Could not save your guest shopping list: ${errorMessage(error)}`);
+    }
+  }, [authReady, authUser, list]);
+
+  const queueListSave = (successMessage?: string) => {
+    if (!authUser) return;
+    const ownerId = authUser.id;
+    listSaveQueue.current = listSaveQueue.current
+      .catch(() => undefined)
+      .then(async () => {
+        if (!listIdRef.current) {
+          const accountList = await fetchShoppingList(ownerId);
+          listIdRef.current = accountList.listId;
+        }
+        const listId = listIdRef.current;
+        if (!listId) throw new Error("Your shopping list is not ready yet.");
+        await saveShoppingList(listId, listRef.current);
+        if (successMessage) toast.success(successMessage);
+      })
+      .catch((error: unknown) => {
+        toast.error(`Could not save your shopping list: ${errorMessage(error)}`);
+      });
   };
+
+  const updateList = (next: ListItem[], successMessage?: string) => {
+    if (authUser && (accountLoading || !listIdRef.current)) {
+      toast.info("Your account shopping list is still loading.");
+      return;
+    }
+
+    listRef.current = next;
+    setList(next);
+    if (authUser) {
+      queueListSave(successMessage);
+    } else if (successMessage) {
+      toast.success(successMessage);
+    }
+  };
+
+  const requireAdmin = () => {
+    if (role !== "admin") throw new Error("Administrator access is required for this action.");
+  };
+
+  const value: NavigatorState = {
+    products,
+    categories,
+    list,
+    user,
+    authUser,
+    role,
+    authReady,
+    accountLoading,
+    catalogStatus,
+    catalogError,
+    layout,
+    signUp: async (email, password, displayName) => {
+      const { data, error } = await getSupabaseClient().auth.signUp({
+        email,
+        password,
+        options: { data: { display_name: displayName } },
+      });
+      if (error) throw error;
+      return !data.session;
+    },
+    signIn: async (email, password) => {
+      const { data, error } = await getSupabaseClient().auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (error) throw error;
+      if (!data.user) throw new Error("Supabase did not return a signed-in user.");
+
+      setAuthUser(data.user);
+      const account = await fetchAccountSnapshot(data.user);
+      setUser(account.displayName);
+      setRole(account.role);
+      return account.role;
+    },
+    signOut: async () => {
+      await listSaveQueue.current;
+      const { error } = await getSupabaseClient().auth.signOut();
+      if (error) throw error;
+    },
+    resetPassword: async (email) => {
+      const { error } = await getSupabaseClient().auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/login`,
+      });
+      if (error) throw error;
+    },
+    updateProfile: async (displayName) => {
+      if (!authUser) throw new Error("Sign in before updating your profile.");
+      const normalizedName = displayName.trim();
+      if (!normalizedName) throw new Error("Enter a display name.");
+      await updateAccountProfile(authUser.id, normalizedName);
+      setUser(normalizedName);
+    },
+    addToList: (id) => {
+      if (authUser && accountLoading) {
+        toast.info("Your account shopping list is still loading.");
+        return;
+      }
+      const next = addListItem(listRef.current, id);
+      if (next !== listRef.current) {
+        updateList(next, "Added to your shopping list");
+      }
+    },
+    removeFromList: (id) => {
+      updateList(listRef.current.filter((item) => item.productId !== id));
+    },
+    setQuantity: (id, quantity) => {
+      updateList(updateQuantity(listRef.current, id, quantity));
+    },
+    toggleCompleted: (id) => {
+      updateList(
+        listRef.current.map((item) =>
+          item.productId === id ? { ...item, completed: !item.completed } : item,
+        ),
+      );
+    },
+    saveProduct: async (product) => {
+      try {
+        requireAdmin();
+        const normalizedProduct = {
+          ...product,
+          coordinates: getLocation(product.aisle, product.shelf, layout.shelves),
+        };
+        await persistProduct(normalizedProduct);
+        setProducts((current) => {
+          const existing = current.some((item) => item.id === product.id);
+          return existing
+            ? current.map((item) => (item.id === product.id ? normalizedProduct : item))
+            : [...current, normalizedProduct];
+        });
+        return true;
+      } catch (error) {
+        toast.error(`Could not save the product: ${errorMessage(error)}`);
+        return false;
+      }
+    },
+    deleteProduct: async (id) => {
+      try {
+        requireAdmin();
+        await archiveProduct(id);
+        setProducts((current) =>
+          current.map((product) => (product.id === id ? { ...product, isActive: false } : product)),
+        );
+        return true;
+      } catch (error) {
+        toast.error(`Could not archive the product: ${errorMessage(error)}`);
+        return false;
+      }
+    },
+    saveCategory: async (category) => {
+      try {
+        requireAdmin();
+        await persistCategory(category);
+        setCategories((current) => {
+          const existing = current.some((item) => item.id === category.id);
+          return existing
+            ? current.map((item) => (item.id === category.id ? category : item))
+            : [...current, category];
+        });
+        return true;
+      } catch (error) {
+        toast.error(`Could not save the category: ${errorMessage(error)}`);
+        return false;
+      }
+    },
+    deleteCategory: async (id) => {
+      try {
+        requireAdmin();
+        if (products.some((product) => product.category === id)) {
+          throw new Error("Reassign products before deleting this category.");
+        }
+        await persistCategoryDelete(id);
+        setCategories((current) => current.filter((category) => category.id !== id));
+        return true;
+      } catch (error) {
+        toast.error(`Could not delete the category: ${errorMessage(error)}`);
+        return false;
+      }
+    },
+  };
+
   return <NavigatorContext.Provider value={value}>{children}</NavigatorContext.Provider>;
 }
-export function useNavigator() { const context = useContext(NavigatorContext); if (!context) throw new Error('Navigator provider is missing'); return context; }
+
+export function useNavigator() {
+  const context = useContext(NavigatorContext);
+  if (!context) throw new Error("Navigator provider is missing");
+  return context;
+}

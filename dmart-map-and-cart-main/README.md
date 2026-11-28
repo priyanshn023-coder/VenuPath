@@ -1,51 +1,77 @@
 # DMart Navigator
 
-A frontend-only supermarket navigation demo with 60 products, 10 categories, 12 aisles, and 48 shelves. No database, backend APIs, real authentication, or checkout is configured.
+A map-first supermarket navigation app built with React, TanStack Start/Router, TypeScript, Vite, Tailwind CSS, and Supabase. It includes a 60-product catalogue, 10 categories, a 12-aisle/48-shelf floor plan, indoor route suggestions, customer accounts, shopping lists, and role-gated admin screens.
+
+The app uses an explicit offline preview when Supabase credentials are not configured. Preview data is not persisted as account data and map guidance is not live GPS tracking.
 
 ## Run locally
 
-Requires a recent Node.js (22+) and npm, or Bun.
+Requires Node.js 22+.
 
 ```sh
-npm install
-npm run dev
+corepack pnpm install
+corepack pnpm dev
 ```
 
 ```sh
-npm test
-npm run build
+corepack pnpm test
+corepack pnpm lint
+corepack pnpm build
 ```
 
-The existing Lovable template uses React 19, TanStack Start file-based routing, TypeScript, Vite, and Tailwind CSS v4. This supported template is retained rather than replacing it with React Router DOM. Application behavior is frontend-only; the framework provides the development and page-serving shell.
+The project uses React 19 and TanStack Start file-based routing. This architecture is retained.
+
+## Supabase configuration
+
+Set these values in the root `.env.local` file:
+
+```dotenv
+VITE_SUPABASE_URL=YOUR_SUPABASE_PROJECT_URL
+VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
+```
+
+Replace the placeholders with your project's URL and publishable/anon key, then restart Vite. `.env.local` is ignored by Git. Never put a Supabase service-role key in frontend code or this file.
+
+Run [`supabase/schema.sql`](./supabase/schema.sql) in the Supabase SQL Editor to create the tables, relationships, indexes, auth provisioning trigger, RPCs, RLS policies, and initial catalogue/layout seed data. The script does not delete or overwrite existing rows. Review it and back up any existing project data before execution; it has not been applied automatically.
+
+The schema seeds store `demo-store`, product IDs `p1`–`p60`, the existing 10 category IDs, and the current aisle/shelf geometry. New signups receive the `customer` role. To grant admin access, first create the account through signup, then use the Supabase SQL Editor as a trusted project administrator:
+
+```sql
+UPDATE public.user_roles
+SET role = 'admin'
+WHERE user_id = (
+  SELECT id FROM auth.users WHERE email = 'admin@example.com'
+);
+```
+
+The frontend cannot insert or update role rows; admin RPCs and RLS policies check the database role. Live Supabase operations require the schema script to be applied and the local environment values to be set.
+
+The browser client is created lazily in `src/lib/supabase.ts`. Missing or placeholder credentials produce an explicit offline-preview status rather than silently pretending to connect.
 
 ## Pages
 
-- `/`: usable customer dashboard
-- `/welcome`: introduction
-- `/search`: live product and brand search with category filters
-- `/product/$id`: product details
-- `/map`: interactive SVG store map; `?product=p1` selects one product and `?all=true` selects shopping-list products
-- `/shopping-list`: device-local saved list, quantities, and collection progress
+- `/`: map-first customer dashboard
+- `/search`: product, brand, and category search
+- `/product/$id`: product details and aisle/shelf location
+- `/map`: interactive floor plan; `?product=p1` selects a product and `?all=true` selects shopping-list products
+- `/shopping-list`: account-synced list for signed-in users; LocalStorage list for guests
 - `/categories`, `/features`, `/about`, `/contact`: discovery and information
-- `/login`, `/signup`: clearly labeled frontend demo profiles; passwords are never stored or sent
-- `/admin`, `/admin/products`, `/admin/categories`: session-only mock administration
-- Unknown paths: 404 page
+- `/login`, `/signup`, `/profile`: Supabase Auth and profile management
+- `/admin`, `/admin/products`, `/admin/categories`: admin-role-gated management screens
 
 ## Organization
 
-- `src/data`: catalog, categories, shared aisle/shelf geometry, and walkway route generation
-- `src/services/mock-data.ts`: pure search and shopping-list operations
-- `src/context/navigator-context.tsx`: replaceable frontend state and device-local list persistence
-- `src/components/navigator`: shared shell, cards, map, and focused page views
-- `src/routes`: file-based pages and per-page social metadata
-- `src/styles.css`: semantic theme tokens and responsive design
-- `src/assets/*.asset.json`: original generated imagery hosted through Lovable Assets
-- `src/test/navigator.test.ts`: catalog, search, location, walking-route, and quantity tests
+- `src/data`: preview catalogue, category seed data, map geometry, and route generation
+- `src/services/supabase-data.ts`: Supabase catalogue, account, list, and admin operations
+- `src/services/mock-data.ts`: reusable search and shopping-list operations
+- `src/context/navigator-context.tsx`: authentication state, catalogue loading, guest-list merge, and persistence
+- `src/components/navigator`: shared app shell, map, customer views, and admin views
+- `src/routes`: TanStack file-based routes and metadata
+- `src/lib/database.types.ts`: expected Supabase database and RPC TypeScript contract
+- `src/test`: catalogue, location, route, list-merge, and Supabase client configuration tests
 
-## Demo behavior
+## Data and security notes
 
-Product and category management changes are intentionally session-only. Shopping lists and remembered demo profiles use LocalStorage. Deleting a product removes it from the list. Categories containing products must have those products reassigned before deletion.
+Product IDs, category IDs, store layout, and product locations remain stable so database-backed products can use the existing map and navigation logic. Product removal is a soft archive to preserve list/history references. Guest lists remain on the device and merge into the signed-in account list by product ID.
 
-Map routes follow shared walkways from the entrance to selected shelf coordinates; they are suggestions, not live tracking or optimized real-store routes. Product images are representative rather than exact brand packaging. Prices are indicative only. The fictional store is not an official DMart service.
-
-Future data integration can replace the mock state and service operations while preserving product IDs, category IDs, aisle and shelf references. No backend dependencies or credentials have been added.
+Admin route guards improve the UI experience but are not a security boundary. Database RLS and admin-only RPC checks must enforce authorization. Product images are representative; route distance and time are estimates from the floor-plan coordinates, not real-world GPS measurements.

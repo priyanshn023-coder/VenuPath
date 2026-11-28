@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { useNavigator } from "@/context/navigator-context";
 import { type Product, images } from "@/data/products";
 import type { Category } from "@/data/categories";
-import { aisles, getLocation } from "@/data/store-layout";
+import { getLocation } from "@/data/store-layout";
 import { searchProducts } from "@/services/mock-data";
 import { CategoryIcon } from "./category-icon";
 import { StoreMap } from "./store-map";
@@ -52,29 +52,37 @@ function AdminNav() {
           Store layout
         </Link>
       </Button>
-      <span className="demo-tag ml-auto">Demo administration · Session changes only</span>
+      <span className="demo-tag ml-auto">Administrator access</span>
     </div>
   );
 }
 export function AdminDashboard() {
-  const { products, categories } = useNavigator();
+  const { products, categories, layout } = useNavigator();
   return (
     <>
       <Breadcrumb label="Admin Overview" />
       <div className="title-row">
         <div>
           <h1 className="page-title">Store overview</h1>
-          <p className="page-subtitle">A clear view of your demo store.</p>
+          <p className="page-subtitle">A live view of your store catalogue and layout.</p>
         </div>
         <ShieldCheck size={28} className="text-primary" />
       </div>
       <AdminNav />
       <div className="stats-grid">
         {[
-          { label: "Total Products", count: products.length, icon: Package },
+          {
+            label: "Active Products",
+            count: products.filter((p) => p.isActive).length,
+            icon: Package,
+          },
           { label: "Total Categories", count: categories.length, icon: Shapes },
-          { label: "Total Aisles", count: aisles.length, icon: Map },
-          { label: "Store Sections", count: aisles.length, icon: Layers },
+          { label: "Total Aisles", count: layout.aisles.length, icon: Map },
+          {
+            label: "Inventory Tracked",
+            count: products.filter((p) => p.stockQuantity !== null).length,
+            icon: Layers,
+          },
         ].map(({ label, count, icon: Icon }) => (
           <div key={label} className="stat-card">
             <div className="flex items-center justify-between">
@@ -92,7 +100,7 @@ export function AdminDashboard() {
           </span>
           <div>
             <h3>Manage Products</h3>
-            <p>Add, edit, and locate demo products</p>
+            <p>Add, edit, and locate store products</p>
           </div>
           <ArrowRight className="ml-auto" size={16} />
         </Link>
@@ -112,7 +120,9 @@ export function AdminDashboard() {
           </span>
           <div>
             <h3>View Store Layout</h3>
-            <p>12 aisles and 48 shelves</p>
+            <p>
+              {layout.aisles.length} aisles and {layout.shelves.length} shelves
+            </p>
           </div>
           <ArrowRight className="ml-auto" size={16} />
         </Link>
@@ -131,10 +141,12 @@ export function AdminDashboard() {
           </div>
         </div>
         <div className="grid grid-cols-2 gap-x-8 gap-y-3">
-          {aisles.map((a) => (
+          {layout.aisles.map((a) => (
             <div key={a.id} className="border-b pb-2">
               <p className="text-xs font-semibold">Aisle {String(a.id).padStart(2, "0")}</p>
-              <p className="mt-1 text-[10px] text-muted-foreground">{a.name} · 4 shelves</p>
+              <p className="mt-1 text-[10px] text-muted-foreground">
+                {a.name} · {layout.shelves.filter((shelf) => shelf.aisle === a.id).length} shelves
+              </p>
             </div>
           ))}
         </div>
@@ -143,12 +155,12 @@ export function AdminDashboard() {
   );
 }
 export function ProductManagement() {
-  const { products, categories, saveProduct, deleteProduct } = useNavigator();
+  const { products, categories, saveProduct, deleteProduct, layout } = useNavigator();
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Product | null>(null);
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<Product | null>(null);
-  const rows = searchProducts(products, query);
+  const rows = searchProducts(products, query, "all", true);
   const draft = editing;
   return (
     <>
@@ -173,7 +185,7 @@ export function ProductManagement() {
         <Search className="absolute left-3 top-3.5 text-muted-foreground" size={16} />
         <input
           className="search-field pl-10"
-          placeholder="Search demo products…"
+          placeholder="Search products…"
           aria-label="Search managed products"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -188,6 +200,7 @@ export function ProductManagement() {
               <th>Category</th>
               <th>Price</th>
               <th>Aisle / Shelf</th>
+              <th>Stock</th>
               <th>Status</th>
               <th>Actions</th>
             </tr>
@@ -211,9 +224,18 @@ export function ProductManagement() {
                 <td>
                   {String(p.aisle).padStart(2, "0")} / {String(p.shelf).padStart(2, "0")}
                 </td>
+                <td>{p.stockQuantity === null ? "Not tracked" : p.stockQuantity}</td>
                 <td>
-                  <span className={p.available ? "text-primary" : "text-muted-foreground"}>
-                    {p.available ? "Available" : "Unavailable"}
+                  <span
+                    className={
+                      !p.isActive
+                        ? "text-muted-foreground"
+                        : p.available
+                          ? "text-primary"
+                          : "text-destructive"
+                    }
+                  >
+                    {!p.isActive ? "Archived" : p.available ? "Available" : "Unavailable"}
                   </span>
                 </td>
                 <td>
@@ -290,7 +312,7 @@ export function ProductManagement() {
               </Button>
             </div>
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
                 const data = new FormData(e.currentTarget);
                 const aisle = Number(data.get("aisle"));
@@ -298,7 +320,7 @@ export function ProductManagement() {
                 const name = String(data.get("name")).trim();
                 const imageKey = String(data.get("image"));
                 const p: Product = {
-                  id: draft?.id ?? `demo-${crypto.randomUUID()}`,
+                  id: draft?.id ?? crypto.randomUUID(),
                   name,
                   brand: String(data.get("brand")).trim(),
                   category: String(data.get("category")),
@@ -306,16 +328,23 @@ export function ProductManagement() {
                   size: String(data.get("size")),
                   aisle,
                   shelf,
+                  imageKey,
                   image: images[imageKey] ?? images["milk"] ?? "",
                   description: String(data.get("description")),
+                  isActive: true,
                   available: data.get("available") === "on",
-                  coordinates: getLocation(aisle, shelf),
+                  stockQuantity:
+                    String(data.get("stockQuantity") ?? "").trim() === ""
+                      ? null
+                      : Number(data.get("stockQuantity")),
+                  coordinates: getLocation(aisle, shelf, layout.shelves),
                 };
-                saveProduct(p);
+                const saved = await saveProduct(p);
+                if (!saved) return;
                 setCreating(false);
                 setEditing(null);
                 toast.success(
-                  draft ? "Product updated for this session" : "Product added to the demo store",
+                  draft ? "Product updated in Supabase." : "Product added to Supabase.",
                 );
               }}
             >
@@ -376,7 +405,7 @@ export function ProductManagement() {
                 </div>
                 <div>
                   <label htmlFor="product-price" className="input-label">
-                    Demo price (₹)
+                    Price (₹)
                   </label>
                   <input
                     className="search-field"
@@ -390,6 +419,21 @@ export function ProductManagement() {
                   />
                 </div>
                 <div>
+                  <label htmlFor="product-stock" className="input-label">
+                    Stock quantity
+                  </label>
+                  <input
+                    className="search-field"
+                    id="product-stock"
+                    name="stockQuantity"
+                    type="number"
+                    min="0"
+                    step="1"
+                    placeholder="Not tracked"
+                    defaultValue={draft?.stockQuantity ?? ""}
+                  />
+                </div>
+                <div>
                   <label htmlFor="product-aisle" className="input-label">
                     Aisle
                   </label>
@@ -399,7 +443,7 @@ export function ProductManagement() {
                     name="aisle"
                     defaultValue={draft?.aisle ?? 1}
                   >
-                    {aisles.map((a) => (
+                    {layout.aisles.map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.id} · {a.name}
                       </option>
@@ -416,7 +460,7 @@ export function ProductManagement() {
                     name="shelf"
                     defaultValue={draft?.shelf ?? 1}
                   >
-                    {[1, 2, 3, 4].map((s) => (
+                    {Array.from(new Set(layout.shelves.map((item) => item.shelf))).map((s) => (
                       <option key={s} value={s}>
                         Shelf {s}
                       </option>
@@ -461,7 +505,7 @@ export function ProductManagement() {
                     name="available"
                     defaultChecked={draft?.available ?? true}
                   />
-                  Available in demo store
+                  Available in store
                 </label>
               </div>
               <div className="flex justify-end gap-2">
@@ -493,8 +537,8 @@ export function ProductManagement() {
               Delete this product?
             </h2>
             <p className="my-5 text-sm text-muted-foreground">
-              {deleting.name} will be removed from the demo catalog and your shopping list for this
-              session.
+              {deleting.name} will be archived from the customer catalogue. Existing shopping lists
+              and product history will be preserved.
             </p>
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setDeleting(null)}>
@@ -502,10 +546,11 @@ export function ProductManagement() {
               </Button>
               <Button
                 variant="destructive"
-                onClick={() => {
-                  deleteProduct(deleting.id);
-                  setDeleting(null);
-                  toast.success("Product deleted");
+                onClick={async () => {
+                  if (await deleteProduct(deleting.id)) {
+                    setDeleting(null);
+                    toast.success("Product archived.");
+                  }
                 }}
               >
                 Delete Product
@@ -518,7 +563,7 @@ export function ProductManagement() {
   );
 }
 export function CategoryManagement() {
-  const { categories, products, saveCategory, deleteCategory } = useNavigator();
+  const { categories, products, saveCategory, deleteCategory, layout } = useNavigator();
   const [editing, setEditing] = useState<Category | null>(null);
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<Category | null>(null);
@@ -528,7 +573,7 @@ export function CategoryManagement() {
       <div className="title-row">
         <div>
           <h1 className="page-title">Category management</h1>
-          <p className="page-subtitle">Keep your demo store easy to explore.</p>
+          <p className="page-subtitle">Keep your store easy to explore.</p>
         </div>
         <Button onClick={() => setCreating(true)}>
           <Plus />
@@ -611,7 +656,7 @@ export function CategoryManagement() {
               </Button>
             </div>
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
                 const data = new FormData(e.currentTarget);
                 const name = String(data.get("name")).trim();
@@ -623,16 +668,17 @@ export function CategoryManagement() {
                   toast.error("A category with this name already exists");
                   return;
                 }
-                saveCategory({
+                const saved = await saveCategory({
                   id: editing?.id ?? `category-${crypto.randomUUID()}`,
                   name,
                   icon: String(data.get("icon")),
                   aisle: Number(data.get("aisle")),
                   image: "flour",
                 });
+                if (!saved) return;
                 setEditing(null);
                 setCreating(false);
-                toast.success("Category saved for this session");
+                toast.success("Category saved to Supabase.");
               }}
             >
               <div className="form-grid">
@@ -687,7 +733,7 @@ export function CategoryManagement() {
                     name="aisle"
                     defaultValue={editing?.aisle ?? 1}
                   >
-                    {aisles.map((a) => (
+                    {layout.aisles.map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.id} · {a.name}
                       </option>
@@ -733,9 +779,8 @@ export function CategoryManagement() {
               </Button>
               <Button
                 variant="destructive"
-                onClick={() => {
-                  deleteCategory(deleting.id);
-                  setDeleting(null);
+                onClick={async () => {
+                  if (await deleteCategory(deleting.id)) setDeleting(null);
                 }}
               >
                 Delete Category

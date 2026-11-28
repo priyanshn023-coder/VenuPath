@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AdminDashboard } from "@/components/navigator/admin-views";
+import { AdminGuard } from "@/components/navigator/admin-guard";
 import { pageHead } from "@/lib/page-head";
 export const Route = createFileRoute("/admin")({
   head: () =>
@@ -10,5 +11,9 @@ export const Route = createFileRoute("/admin")({
   component: Page,
 });
 function Page() {
-  return <AdminDashboard />;
+  return (
+    <AdminGuard>
+      <AdminDashboard />
+    </AdminGuard>
+  );
 }

@@ -17,6 +17,7 @@ import { Route as ContactRouteImport } from './routes/contact'
 import { Route as FeaturesRouteImport } from './routes/features'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MapRouteImport } from './routes/map'
+import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as ShoppingListRouteImport } from './routes/shopping-list'
 import { Route as SignupRouteImport } from './routes/signup'
@@ -65,6 +66,11 @@ const MapRoute = MapRouteImport.update({
   path: '/map',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SearchRoute = SearchRouteImport.update({
   id: '/search',
   path: '/search',
@@ -110,6 +116,7 @@ export interface FileRoutesByFullPath {
   '/features': typeof FeaturesRoute
   '/login': typeof LoginRoute
   '/map': typeof MapRoute
+  '/profile': typeof ProfileRoute
   '/search': typeof SearchRoute
   '/shopping-list': typeof ShoppingListRoute
   '/signup': typeof SignupRoute
@@ -127,6 +134,7 @@ export interface FileRoutesByTo {
   '/features': typeof FeaturesRoute
   '/login': typeof LoginRoute
   '/map': typeof MapRoute
+  '/profile': typeof ProfileRoute
   '/search': typeof SearchRoute
   '/shopping-list': typeof ShoppingListRoute
   '/signup': typeof SignupRoute
@@ -145,6 +153,7 @@ export interface FileRoutesById {
   '/features': typeof FeaturesRoute
   '/login': typeof LoginRoute
   '/map': typeof MapRoute
+  '/profile': typeof ProfileRoute
   '/search': typeof SearchRoute
   '/shopping-list': typeof ShoppingListRoute
   '/signup': typeof SignupRoute
@@ -164,6 +173,7 @@ export interface FileRouteTypes {
     | '/features'
     | '/login'
     | '/map'
+    | '/profile'
     | '/search'
     | '/shopping-list'
     | '/signup'
@@ -181,6 +191,7 @@ export interface FileRouteTypes {
     | '/features'
     | '/login'
     | '/map'
+    | '/profile'
     | '/search'
     | '/shopping-list'
     | '/signup'
@@ -198,6 +209,7 @@ export interface FileRouteTypes {
     | '/features'
     | '/login'
     | '/map'
+    | '/profile'
     | '/search'
     | '/shopping-list'
     | '/signup'
@@ -216,6 +228,7 @@ export interface RootRouteChildren {
   FeaturesRoute: typeof FeaturesRoute
   LoginRoute: typeof LoginRoute
   MapRoute: typeof MapRoute
+  ProfileRoute: typeof ProfileRoute
   SearchRoute: typeof SearchRoute
   ShoppingListRoute: typeof ShoppingListRoute
   SignupRoute: typeof SignupRoute
@@ -283,6 +296,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MapRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/search': {
       id: '/search'
       path: '/search'
@@ -344,6 +364,7 @@ const rootRouteChildren: RootRouteChildren = {
   FeaturesRoute: FeaturesRoute,
   LoginRoute: LoginRoute,
   MapRoute: MapRoute,
+  ProfileRoute: ProfileRoute,
   SearchRoute: SearchRoute,
   ShoppingListRoute: ShoppingListRoute,
   SignupRoute: SignupRoute,

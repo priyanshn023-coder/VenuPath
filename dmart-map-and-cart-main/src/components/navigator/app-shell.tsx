@@ -18,9 +18,12 @@ import {
   LogOut,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SmoothInput } from "@/components/ui/skiper-ui/skiper106";
 import { useNavigator } from "@/context/navigator-context";
+import { toast } from "sonner";
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { list, user, setUser } = useNavigator();
+  const { list, user, authUser, role, signOut, catalogStatus, catalogError, layout } =
+    useNavigator();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -71,23 +74,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             Help & How It Works
             <ArrowUpRight className="ml-auto" size={14} />
           </Link>
-          <Link
-            to="/admin"
-            className={`nav-link ${pathname.startsWith("/admin") ? "active" : ""}`}
-            onClick={() => setOpen(false)}
-          >
-            <ShieldCheck />
-            Admin Panel
-          </Link>
+          {role === "admin" && (
+            <Link
+              to="/admin"
+              className={`nav-link ${pathname.startsWith("/admin") ? "active" : ""}`}
+              onClick={() => setOpen(false)}
+            >
+              <ShieldCheck />
+              Admin Panel
+            </Link>
+          )}
           <div className="sidebar-store">
             <div className="flex items-center gap-2 text-xs font-semibold">
               <MapPin size={15} className="text-sidebar-active" />
-              DMart Demo Store
+              {layout.store.name}
             </div>
-            <p className="mt-2 text-[10px] text-sidebar-muted">Vijay Nagar, Indore</p>
+            <p className="mt-2 text-[10px] text-sidebar-muted">{layout.store.address}</p>
             <div className="mt-3 flex items-center gap-1.5 text-[10px] text-sidebar-active">
               <span className="h-1.5 w-1.5 rounded-full bg-sidebar-active" />
-              Store is open
+              {layout.store.hours}
             </div>
           </div>
           <p className="px-4 text-[9px] text-sidebar-muted">
@@ -112,15 +117,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <MapPin size={20} className="text-primary" />
             <div>
               <div className="flex items-center gap-2 text-xs font-semibold">
-                DMart Demo Store
+                {layout.store.name}
                 <ChevronDown size={12} />
               </div>
               <p className="store-address mt-1 text-[10px] text-muted-foreground">
-                Vijay Nagar, Indore
+                {layout.store.address}
               </p>
             </div>
             <span className="ml-3 hidden rounded bg-accent px-2 py-1 text-[9px] font-medium text-primary sm:block">
-              Demo store
+              {catalogStatus === "ready" ? "Connected store" : "Preview store"}
             </span>
           </div>
           <form
@@ -131,9 +136,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             }}
           >
             <Search />
-            <input
+            <SmoothInput
               aria-label="Search products in header"
               placeholder="Search for a product, brand, or category"
+              wrapperClassName="header-search-field"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -165,38 +171,70 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           {profile && (
             <div className="profile-menu" role="menu">
-              <Link to="/login" role="menuitem" onClick={() => setProfile(false)}>
-                Demo login
-              </Link>
-              <Link to="/signup" role="menuitem" onClick={() => setProfile(false)}>
-                Create demo profile
-              </Link>
+              {authUser ? (
+                <>
+                  <Link to="/profile" role="menuitem" onClick={() => setProfile(false)}>
+                    My profile
+                  </Link>
+                  <Button
+                    variant="ghost"
+                    className="w-full justify-start"
+                    onClick={() => {
+                      void signOut()
+                        .then(() => {
+                          setProfile(false);
+                          toast.success("You have signed out.");
+                          void navigate({ to: "/" });
+                        })
+                        .catch((error: unknown) => {
+                          toast.error(
+                            error instanceof Error ? error.message : "Could not sign out.",
+                          );
+                        });
+                    }}
+                  >
+                    <LogOut />
+                    Sign out
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Link to="/login" role="menuitem" onClick={() => setProfile(false)}>
+                    Sign in
+                  </Link>
+                  <Link to="/signup" role="menuitem" onClick={() => setProfile(false)}>
+                    Create account
+                  </Link>
+                </>
+              )}
               <Link to="/welcome" role="menuitem" onClick={() => setProfile(false)}>
                 About DMart Navigator
               </Link>
-              {user && (
-                <Button
-                  variant="ghost"
-                  className="w-full justify-start"
-                  onClick={() => {
-                    setUser("");
-                    setProfile(false);
-                  }}
-                >
-                  <LogOut />
-                  Leave demo profile
-                </Button>
-              )}
             </div>
           )}
         </header>
         <main className="main">
+          {(catalogStatus === "preview" || catalogStatus === "error") && (
+            <div className="mb-5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+              <strong>
+                {catalogStatus === "preview"
+                  ? "Offline preview — Supabase is not configured."
+                  : "Supabase catalogue could not be loaded."}
+              </strong>{" "}
+              {catalogError}
+            </div>
+          )}
           {children}
           <footer className="app-footer">
             <span>© 2026 DMart Navigator. Made for easier shopping.</span>
             <span>
               <span className="online-dot" />
-              Demo mode<span className="mx-2">·</span>No real-time tracking
+              {catalogStatus === "ready"
+                ? "Supabase connected"
+                : catalogStatus === "loading"
+                  ? "Connecting"
+                  : "Offline preview"}
+              <span className="mx-2">·</span>No real-time tracking
             </span>
           </footer>
         </main>

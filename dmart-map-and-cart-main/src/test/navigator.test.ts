@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { initialProducts } from "@/data/products";
-import { aisles, shelves, getLocation, store } from "@/data/store-layout";
-import { routePoints } from "@/data/navigation";
-import { addListItem, updateQuantity, searchProducts } from "@/services/mock-data";
+import { aisles, shelves, getLocation, initialLayout, store } from "@/data/store-layout";
+import { getRouteMetrics, orderRouteProducts, routePoints } from "@/data/navigation";
+import {
+  addListItem,
+  mergeShoppingLists,
+  updateQuantity,
+  searchProducts,
+} from "@/services/mock-data";
 describe("DMart demo catalog", () => {
   it("contains at least 50 sample products", () => {
     expect(initialProducts.length).toBeGreaterThanOrEqual(50);
@@ -56,11 +61,35 @@ describe("DMart demo catalog", () => {
     expect(points[0]).toEqual(store.entrance);
     expect(points.at(-1)).toEqual(getLocation(3, 2));
   });
+  it("uses the supplied store geometry for product destinations", () => {
+    const milk = initialProducts.find((product) => product.name === "Amul Taaza Milk");
+    if (!milk) throw new Error("Missing milk");
+    const movedShelf = initialLayout.shelves.find((shelf) => shelf.id === "3-2");
+    if (!movedShelf) throw new Error("Missing milk shelf");
+    const layout = {
+      ...initialLayout,
+      shelves: initialLayout.shelves.map((shelf) =>
+        shelf.id === movedShelf.id ? { ...shelf, x: shelf.x + 20 } : shelf,
+      ),
+    };
+
+    expect(routePoints([milk], layout).at(-1)).toEqual(
+      getLocation(milk.aisle, milk.shelf, layout.shelves),
+    );
+  });
   it("connects every selected shopping list location", () => {
     const picks = initialProducts.filter((p) => ["p1", "p3", "p6", "p7"].includes(p.id));
     const points = routePoints(picks);
     expect(points[0]).toEqual(store.entrance);
     for (const p of picks) expect(points).toContainEqual(getLocation(p.aisle, p.shelf));
+  });
+  it("orders shopping stops efficiently and provides demo route estimates", () => {
+    const picks = initialProducts.filter((p) => ["p1", "p3", "p6", "p7"].includes(p.id));
+    expect(orderRouteProducts(picks).map((p) => p.id)).toEqual(["p7", "p3", "p1", "p6"]);
+    const metrics = getRouteMetrics(picks);
+    expect(metrics.distanceMeters).toBeGreaterThan(0);
+    expect(metrics.durationMinutes).toBeGreaterThan(0);
+    expect(getRouteMetrics([])).toEqual({ distanceMeters: 0, durationMinutes: 0 });
   });
   it("walking path segments do not cross shelf interiors", () => {
     const points = routePoints(initialProducts);
@@ -95,5 +124,19 @@ describe("Shopping list operations", () => {
     const items = addListItem([], "p1");
     expect(updateQuantity(items, "p1", 3)[0]?.quantity).toBe(3);
     expect(updateQuantity(items, "p1", 0)[0]?.quantity).toBe(1);
+  });
+  it("merges guest items into account items without duplicate product rows", () => {
+    expect(
+      mergeShoppingLists(
+        [{ productId: "p1", quantity: 2, completed: true }],
+        [
+          { productId: "p1", quantity: 1, completed: false },
+          { productId: "p2", quantity: 1, completed: false },
+        ],
+      ),
+    ).toEqual([
+      { productId: "p1", quantity: 3, completed: false },
+      { productId: "p2", quantity: 1, completed: false },
+    ]);
   });
 });
