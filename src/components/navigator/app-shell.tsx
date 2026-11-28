@@ -19,11 +19,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SmoothInput } from "@/components/ui/skiper-ui/skiper106";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/skiper-ui/skiper101";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/skiper-ui/skiper101";
 import { useNavigator } from "@/context/navigator-context";
 import { toast } from "sonner";
 export function AppShell({ children }: { children: React.ReactNode }) {

@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Dashboard } from "@/components/navigator/customer-views";
+import { Dashboard } from "@/components/navigator/map-first-dashboard";
 import { pageHead } from "@/lib/page-head";
 import banner from "@/assets/dmart-banner.png";
 export const Route = createFileRoute("/")({
   head: () => {
     const h = pageHead(
-      "Your Store Companion",
-      "Search supermarket products, discover exact aisle and shelf locations, and plan your shopping visit with DMart Navigator.",
+      "DMart Indoor Navigator",
+      "Navigate your DMart store with an interactive indoor map, precise aisle and shelf locations, and suggested walking routes.",
     );
     return {
       ...h,
