@@ -15,6 +15,7 @@ dist-ssr
 .tanstack/**
 .nitro
 *.local
+dmart-navigator*.zip
 
 # Wrangler / Cloudflare
 .wrangler/

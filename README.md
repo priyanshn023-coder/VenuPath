@@ -1,3 +1,7 @@
+# VenuPath
+
+Smart Indoor Navigation & Discovery Platform
+
 # DMart Navigator
 
 A map-first supermarket navigation app built with React, TanStack Start/Router, TypeScript, Vite, Tailwind CSS, and Supabase. It includes a 60-product catalogue, 10 categories, a 12-aisle/48-shelf floor plan, indoor route suggestions, customer accounts, shopping lists, and role-gated admin screens.
@@ -47,6 +51,14 @@ WHERE user_id = (
 The frontend cannot insert or update role rows; admin RPCs and RLS policies check the database role. Live Supabase operations require the schema script to be applied and the local environment values to be set.
 
 The browser client is created lazily in `src/lib/supabase.ts`. Missing or placeholder credentials produce an explicit offline-preview status rather than silently pretending to connect.
+
+## Embarko deployment
+
+The app remains a TanStack Start server-rendered app. `vite.config.ts` pins Nitro to its `node-server` preset, and `npm start` (or `corepack pnpm start`) runs `scripts/start.mjs`, which requires `PORT` and binds Nitro to `0.0.0.0`.
+
+In Embarko, use the Node app runtime with `npm run build` as the build command and `npm start` as the start command. Embarko supplies `PORT`. Do not upload `.env.local`, `node_modules`, or generated build output.
+
+The Supabase URL and anon/publishable key are public browser configuration, not service-role secrets. Embarko omits `.env.local`, so set the deployment values in `src/lib/public-config.ts` before deploying. Local `.env.local` values override this file during development. Never place a service-role key in the public config or frontend.
 
 ## Pages
 

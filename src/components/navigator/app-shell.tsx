@@ -19,6 +19,11 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SmoothInput } from "@/components/ui/skiper-ui/skiper106";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/skiper-ui/skiper101";
 import { useNavigator } from "@/context/navigator-context";
 import { toast } from "sonner";
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -51,7 +56,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="brand-sub">NAVIGATOR</div>
           </div>
         </Link>
-        <div className="sidebar-caption">YOUR STORE COMPANION</div>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div className="sidebar-caption">YOUR STORE COMPANION</div>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>DMart Navigator</p>
+          </TooltipContent>
+        </Tooltip>
         <nav aria-label="Primary navigation">
           {links.map(({ to, label, icon: Icon }) => (
             <Link
