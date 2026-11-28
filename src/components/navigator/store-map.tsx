@@ -1,28 +1,15 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef } from "react";
 import {
   TransformComponent,
   TransformWrapper,
   type ReactZoomPanPinchRef,
 } from "react-zoom-pan-pinch";
-import {
-  Box,
-  Compass,
-  Expand,
-  Layers3,
-  LocateFixed,
-  Minus,
-  Navigation,
-  Plus,
-  RotateCcw,
-  Search,
-  X,
-} from "lucide-react";
+import { Expand, Minus, Navigation, Plus, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getLocation, type StoreLayout } from "@/data/store-layout";
-import { getRouteMetrics, orderRouteProducts, routePoints } from "@/data/navigation";
+import { orderRouteProducts, routePoints } from "@/data/navigation";
 import type { Product } from "@/data/products";
 import { useNavigator } from "@/context/navigator-context";
-import { searchProducts } from "@/services/mock-data";
 
 type ShelfLocation = { aisle: number; shelf: number };
 
@@ -279,24 +266,12 @@ function Floorplan({
           r="8"
           className="map-entry-core"
         />
-        <circle
-          cx={layout.store.entrance.x + 25}
-          cy={layout.store.entrance.y}
-          r="13"
-          className="map-user-halo"
-        />
-        <circle
-          cx={layout.store.entrance.x + 25}
-          cy={layout.store.entrance.y}
-          r="6"
-          className="map-user-core"
-        />
         <text
           x={layout.store.entrance.x}
           y={layout.store.entrance.y + 41}
           className="map-terminal-label"
         >
-          YOU ARE HERE · ENTRANCE
+          ENTRANCE
         </text>
       </g>
       <g className="map-exit-marker">
@@ -332,41 +307,20 @@ export function StoreMap({
   onAisle,
   selectedShelf,
   selectedAisle,
-  onProductSelect,
   focusOnSelection = true,
 }: {
   products?: Product[];
   mini?: boolean;
   onShelf?: (aisle: number, shelf: number) => void;
   onAisle?: (aisle: number) => void;
-  onProductSelect?: (productId: string) => void;
   selectedShelf?: ShelfLocation | null;
   selectedAisle?: number | null;
   focusOnSelection?: boolean;
 }) {
-  const { layout, products: catalogProducts } = useNavigator();
+  const { layout } = useNavigator();
   const transform = useRef<ReactZoomPanPinchRef>(null);
-  const [fullScreen, setFullScreen] = useState(false);
-  const [mapMode, setMapMode] = useState<"2D" | "3D">("2D");
-  const [rotation, setRotation] = useState(0);
-  const [layer, setLayer] = useState<"standard" | "departments" | "navigation">("standard");
-  const [section, setSection] = useState("all");
-  const [mapQuery, setMapQuery] = useState("");
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const mapSuggestions = mapQuery.trim()
-    ? searchProducts(catalogProducts, mapQuery).slice(0, 5)
-    : [];
-  useEffect(() => {
-    if (!fullScreen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setFullScreen(false);
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [fullScreen]);
   const selectedShelfAisle = selectedShelf?.aisle;
   const selectedShelfNumber = selectedShelf?.shelf;
-  const routeMetrics = getRouteMetrics(products, layout);
 
   useEffect(() => {
     if (mini || !focusOnSelection) return;
@@ -424,7 +378,7 @@ export function StoreMap({
   }
 
   return (
-    <div className={`map-tool ${fullScreen ? "map-tool-fullscreen" : ""}`}>
+    <div className="map-tool">
       <div className="map-topbar">
         <span className="map-topbar-title">
           <Navigation size={16} />
@@ -437,158 +391,7 @@ export function StoreMap({
           · {layout.aisles.length} aisles
         </span>
       </div>
-      <div
-        className={`map-surface ${fullScreen ? "is-fullscreen" : ""} ${mapMode === "3D" ? "is-3d" : ""}`}
-        data-layer={layer}
-        data-rotation={rotation}
-      >
-        {fullScreen && (
-          <div className="map-fullscreen-topbar">
-            <div className="map-fullscreen-brand">
-              <span>
-                <Navigation />
-              </span>
-              <div>
-                <strong>DMart Navigator</strong>
-                <small>Indoor store map</small>
-              </div>
-            </div>
-            <div className="map-fullscreen-search-wrap">
-              <Search aria-hidden="true" />
-              <input
-                aria-label="Search products in the full-screen map"
-                placeholder="Search products or brands"
-                value={mapQuery}
-                onFocus={() => setShowSuggestions(true)}
-                onChange={(event) => {
-                  setMapQuery(event.target.value);
-                  setShowSuggestions(true);
-                }}
-              />
-              {mapQuery && (
-                <button type="button" aria-label="Clear map search" onClick={() => setMapQuery("")}>
-                  <X />
-                </button>
-              )}
-              {showSuggestions && mapQuery && (
-                <div className="map-fullscreen-suggestions" role="listbox">
-                  {mapSuggestions.length ? (
-                    mapSuggestions.map((item) => (
-                      <button
-                        type="button"
-                        role="option"
-                        key={item.id}
-                        onClick={() => {
-                          if (onProductSelect) onProductSelect(item.id);
-                          else onShelf?.(item.aisle, item.shelf);
-                          setMapQuery("");
-                          setShowSuggestions(false);
-                        }}
-                      >
-                        <img src={item.image} alt="" />
-                        <span>
-                          <strong>{item.name}</strong>
-                          <small>
-                            Aisle {item.aisle} · Shelf {item.shelf}
-                          </small>
-                        </span>
-                      </button>
-                    ))
-                  ) : (
-                    <p>No products found</p>
-                  )}
-                </div>
-              )}
-            </div>
-            <label className="map-fullscreen-section">
-              <span>SECTION</span>
-              <select
-                aria-label="Select store section"
-                value={section}
-                onChange={(event) => {
-                  setSection(event.target.value);
-                  const aisleId = Number(event.target.value);
-                  onAisle?.(aisleId || 0);
-                }}
-              >
-                <option value="all">All sections</option>
-                {layout.aisles.map((aisle) => (
-                  <option value={aisle.id} key={aisle.id}>
-                    Aisle {String(aisle.id).padStart(2, "0")} · {aisle.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="map-fullscreen-view-toggle" role="group" aria-label="Map view mode">
-              <button
-                type="button"
-                className={mapMode === "2D" ? "active" : ""}
-                onClick={() => setMapMode("2D")}
-              >
-                2D
-              </button>
-              <button
-                type="button"
-                className={mapMode === "3D" ? "active" : ""}
-                onClick={() => setMapMode("3D")}
-              >
-                <Box /> 3D
-              </button>
-            </div>
-            <button
-              type="button"
-              className="map-fullscreen-control"
-              aria-label={`Map layers: ${layer}`}
-              title={`Map layers: ${layer}; click to change`}
-              onClick={() =>
-                setLayer((current) =>
-                  current === "standard"
-                    ? "departments"
-                    : current === "departments"
-                      ? "navigation"
-                      : "standard",
-                )
-              }
-            >
-              <Layers3 />
-              <span>
-                {layer === "standard" ? "Map" : layer === "departments" ? "Sections" : "Route"}
-              </span>
-            </button>
-            <button
-              type="button"
-              className="map-fullscreen-control"
-              aria-label="Rotate map"
-              title="Rotate map"
-              onClick={() => setRotation((current) => (current + 90) % 360)}
-            >
-              <Compass />
-              <span>Rotate</span>
-            </button>
-            <button
-              type="button"
-              className="map-fullscreen-control"
-              aria-label="Recenter to current location"
-              title="Recenter to current location"
-              onClick={() => {
-                transform.current?.resetTransform(500);
-                setRotation(0);
-              }}
-            >
-              <LocateFixed />
-              <span>Recenter</span>
-            </button>
-            <button
-              type="button"
-              className="map-fullscreen-exit"
-              aria-label="Exit full-screen map"
-              onClick={() => setFullScreen(false)}
-            >
-              <X />
-              <span>Exit</span>
-            </button>
-          </div>
-        )}
+      <div className="map-surface">
         <TransformWrapper
           ref={transform}
           initialScale={0.9}
@@ -639,57 +442,13 @@ export function StoreMap({
           <Button
             variant="outline"
             size="icon"
-            title="Recenter to current location"
-            aria-label="Recenter to current location"
-            onClick={() => {
-              transform.current?.resetTransform(500);
-              setRotation(0);
-            }}
+            title="Fit map"
+            aria-label="Fit map"
+            onClick={() => transform.current?.centerView(0.9)}
           >
-            <LocateFixed />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            title={`Rotate map · ${rotation}°`}
-            aria-label="Rotate map"
-            onClick={() => setRotation((current) => (current + 90) % 360)}
-          >
-            <Compass />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            title={fullScreen ? "Exit full-screen map" : "Enter full-screen map"}
-            aria-label={fullScreen ? "Exit full-screen map" : "Enter full-screen map"}
-            onClick={() => setFullScreen((current) => !current)}
-          >
-            {fullScreen ? <X /> : <Expand />}
+            <Expand />
           </Button>
         </div>
-        {fullScreen && (
-          <div className="map-fullscreen-destination">
-            <span className="map-fullscreen-destination-icon">
-              <Navigation />
-            </span>
-            <div className="map-fullscreen-destination-copy">
-              <small>{products.length ? "ROUTE TO DESTINATION" : "YOUR STORE MAP"}</small>
-              <strong>{products.length ? products[0]?.name : layout.store.name}</strong>
-              <span>
-                {products.length
-                  ? `Aisle ${products[0]?.aisle} · Shelf ${products[0]?.shelf}`
-                  : `${layout.aisles.length} aisles · Ground floor`}
-              </span>
-            </div>
-            <div className="map-fullscreen-destination-metrics">
-              <strong>{routeMetrics.distanceMeters} m</strong>
-              <span>≈ {routeMetrics.durationMinutes} min walk</span>
-            </div>
-            <span className="map-fullscreen-location-chip">
-              <i /> You are here · Entrance
-            </span>
-          </div>
-        )}
       </div>
       <div className="map-legend" aria-label="Map legend">
         <span>

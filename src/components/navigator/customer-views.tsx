@@ -722,13 +722,6 @@ export function MapView({ product = "", all = false }: { product?: string; all?:
           onAisle={selectAisle}
           selectedShelf={displayedShelf}
           selectedAisle={displayedAisle}
-          onProductSelect={(id) => {
-            navigate({ to: "/map", search: { product: id } });
-            setShelf(null);
-            setSelectedAisle(null);
-            setExploreSelection(false);
-            setNavigationStarted(false);
-          }}
         />
         <aside className="map-aside map-details-panel">
           <span className="section-eyebrow">
