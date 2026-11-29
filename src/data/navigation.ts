@@ -69,6 +69,35 @@ export function routePoints(products: LocatedProduct[], layout: StoreLayout = in
   return points;
 }
 
+export function getDistanceFromEntrance(
+  target: { x: number; y: number },
+  layout: StoreLayout = initialLayout,
+) {
+  const entrance = layout.store.entrance;
+  const start = { x: entrance.x + 48, y: layout.frontWalkway };
+  const targetWalkway =
+    target.y < layout.middleWalkway ? layout.middleWalkway : layout.frontWalkway;
+  const points = [
+    entrance,
+    { x: entrance.x, y: layout.frontWalkway },
+    start,
+    ...(targetWalkway === layout.middleWalkway
+      ? [
+          { x: start.x, y: layout.middleWalkway },
+          { x: target.x, y: layout.middleWalkway },
+        ]
+      : [{ x: target.x, y: layout.frontWalkway }]),
+    target,
+  ];
+  const mapUnits = points.slice(1).reduce((distance, point, index) => {
+    const previous = points[index];
+    return previous
+      ? distance + Math.abs(point.x - previous.x) + Math.abs(point.y - previous.y)
+      : distance;
+  }, 0);
+  return Math.round(mapUnits / 10);
+}
+
 export function getRouteMetrics(products: LocatedProduct[], layout: StoreLayout = initialLayout) {
   if (!products.length) {
     return { distanceMeters: 0, durationMinutes: 0 };

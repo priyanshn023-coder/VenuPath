@@ -65,14 +65,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       value: theme,
       onChange: (value) => setTheme(value as "light" | "dark"),
     },
-    {
-      id: "store",
-      label: "Store",
-      icon: <MapPin />,
-      options: demoStores.map((item) => ({ id: item.id, label: item.name })),
-      value: selectedStoreId,
-      onChange: setSelectedStoreId,
-    },
   ];
   return (
     <>
@@ -158,21 +150,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             {open ? <X /> : <Menu />}
           </Button>
-          <div className="header-store">
-            <MapPin size={20} className="text-primary" />
-            <div>
-              <div className="flex items-center gap-2 text-xs font-semibold">
-                {layout.store.name}
-                <ChevronDown size={12} />
-              </div>
-              <p className="store-address mt-1 text-[10px] text-muted-foreground">
-                {layout.store.address}
-              </p>
-            </div>
-            <span className="ml-3 hidden rounded bg-accent px-2 py-1 text-[9px] font-medium text-primary sm:block">
-              {catalogStatus === "ready" ? "Connected store" : "Preview store"}
-            </span>
-          </div>
+          <label className="header-store" aria-label="Choose store">
+            <MapPin size={18} className="text-primary" aria-hidden="true" />
+            <span className="sr-only">Choose store</span>
+            <select
+              value={selectedStoreId}
+              onChange={(event) => setSelectedStoreId(event.target.value)}
+              aria-label="Choose store"
+            >
+              {demoStores.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown size={12} aria-hidden="true" />
+          </label>
           <form
             className="header-search"
             onSubmit={(e) => {

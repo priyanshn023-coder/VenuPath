@@ -25,6 +25,20 @@ import { useNavigator } from "@/context/navigator-context";
 import { searchProducts } from "@/services/mock-data";
 
 type ShelfLocation = { aisle: number; shelf: number };
+export type MapDestination = { id: string; label: string; x: number; y: number };
+
+const serviceDestinations: MapDestination[] = [
+  { id: "bulk-food", label: "Bulk food", x: 750, y: 100 },
+  { id: "toys", label: "Toys", x: 750, y: 220 },
+  { id: "washroom", label: "Washroom", x: 270, y: 470 },
+  { id: "changing-room", label: "Changing room", x: 360, y: 470 },
+  ...[0, 1, 2, 3].map((index) => ({
+    id: `counter-${index + 1}`,
+    label: `Counter ${index + 1}`,
+    x: 322 + index * 93,
+    y: 529,
+  })),
+];
 
 function aisleClass(aisle: number) {
   if (aisle === 1) return "produce";
@@ -43,14 +57,20 @@ function Floorplan({
   onAisle,
   selectedShelf,
   selectedAisle,
+  selectedDestination,
+  onDestination,
+  is3d = false,
   mini = false,
 }: {
   layout: StoreLayout;
   products: Product[];
   onShelf?: (aisle: number, shelf: number) => void;
   onAisle?: (aisle: number) => void;
+  onDestination?: (destination: MapDestination) => void;
   selectedShelf?: ShelfLocation | null;
   selectedAisle?: number | null;
+  selectedDestination?: MapDestination | null;
+  is3d?: boolean;
   mini?: boolean;
 }) {
   const points = products.length ? routePoints(products, layout) : [];
@@ -60,7 +80,7 @@ function Floorplan({
 
   return (
     <svg
-      className="store-svg"
+      className={`store-svg ${is3d ? "store-svg-3d" : ""}`}
       viewBox={`0 0 ${layout.store.width} ${layout.store.height}`}
       role={mini && !onShelf && !onAisle ? "img" : "group"}
       aria-label={`Interactive ${layout.store.name} map with ${layout.aisles.length} aisles, shelves, checkout counters, and entrance-to-product routes`}
@@ -127,21 +147,13 @@ function Floorplan({
         const aisleIsSelected = selectedAisle === aisle.id;
 
         return (
-          <g
-            key={aisle.id}
-            className={`map-aisle-group ${aisleIsSelected ? "aisle-active" : ""}`}
-            onClick={() => onAisle?.(aisle.id)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                onAisle?.(aisle.id);
-              }
-            }}
-            role={onAisle ? "button" : undefined}
-            tabIndex={onAisle ? 0 : undefined}
-            aria-label={`Select aisle ${aisle.id}, ${aisle.name}`}
-            aria-pressed={onAisle ? aisleIsSelected : undefined}
-          >
+          <g key={aisle.id} className={`map-aisle-group ${aisleIsSelected ? "aisle-active" : ""}`}>
+            {is3d && (
+              <polygon
+                points={`${aisle.x - 5},${aisle.y + 144} ${aisle.x + 73},${aisle.y + 144} ${aisle.x + 85},${aisle.y + 156} ${aisle.x + 7},${aisle.y + 156}`}
+                className={`map-rack-depth ${categoryClass}`}
+              />
+            )}
             <rect
               x={aisle.x - 5}
               y={aisle.y - 4}
@@ -196,6 +208,18 @@ function Floorplan({
             }`}
             aria-pressed={onShelf ? shelfSelected : undefined}
           >
+            {is3d && (
+              <>
+                <polygon
+                  points={`${shelf.x},${shelf.y + shelf.height} ${shelf.x + shelf.width},${shelf.y + shelf.height} ${shelf.x + shelf.width + 9},${shelf.y + shelf.height + 10} ${shelf.x + 9},${shelf.y + shelf.height + 10}`}
+                  className={`map-shelf-depth-front ${categoryClass}`}
+                />
+                <polygon
+                  points={`${shelf.x + shelf.width},${shelf.y} ${shelf.x + shelf.width + 9},${shelf.y + 10} ${shelf.x + shelf.width + 9},${shelf.y + shelf.height + 10} ${shelf.x + shelf.width},${shelf.y + shelf.height}`}
+                  className={`map-shelf-depth-side ${categoryClass}`}
+                />
+              </>
+            )}
             <rect
               x={shelf.x}
               y={shelf.y}
@@ -235,10 +259,61 @@ function Floorplan({
           </g>
         );
       })}
+      {layout.aisles.map((aisle) => {
+        const labelY = aisle.y < 200 ? aisle.y - 27 : aisle.y - 25;
+        return (
+          <g
+            key={`aisle-selector-${aisle.id}`}
+            className={`map-aisle-selector ${selectedAisle === aisle.id ? "active" : ""}`}
+            onClick={() => onAisle?.(aisle.id)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onAisle?.(aisle.id);
+              }
+            }}
+            role={onAisle ? "button" : undefined}
+            tabIndex={onAisle ? 0 : undefined}
+            aria-label={`Select aisle ${aisle.id}, ${aisle.name}`}
+            aria-pressed={onAisle ? selectedAisle === aisle.id : undefined}
+          >
+            <rect
+              x={aisle.x - 4}
+              y={labelY}
+              width="76"
+              height="18"
+              rx="6"
+              className={`map-aisle-tag ${aisleClass(aisle.id)}`}
+            />
+            <text x={aisle.x + 34} y={labelY + 12} className="map-aisle-number">
+              AISLE {String(aisle.id).padStart(2, "0")}
+            </text>
+            <text x={aisle.x + 34} y={aisle.y - 4} className="map-aisle-name">
+              {aisle.name}
+            </text>
+          </g>
+        );
+      })}
 
-      {points.length > 1 && (
+      {(selectedDestination || points.length > 1) && (
         <path
-          d={points.map((point, index) => `${index ? "L" : "M"}${point.x},${point.y}`).join(" ")}
+          d={(selectedDestination
+            ? [
+                layout.store.entrance,
+                { x: layout.store.entrance.x, y: layout.frontWalkway },
+                { x: layout.store.entrance.x + 48, y: layout.frontWalkway },
+                ...(selectedDestination.y < layout.middleWalkway
+                  ? [
+                      { x: layout.store.entrance.x + 48, y: layout.middleWalkway },
+                      { x: selectedDestination.x, y: layout.middleWalkway },
+                    ]
+                  : [{ x: selectedDestination.x, y: layout.frontWalkway }]),
+                selectedDestination,
+              ]
+            : points
+          )
+            .map((point, index) => `${index ? "L" : "M"}${point.x},${point.y}`)
+            .join(" ")}
           className="map-route"
           markerEnd={`url(#${routeArrowId})`}
         />
@@ -249,22 +324,94 @@ function Floorplan({
         <text x="183" y="534" className="map-service-label">
           BASKETS
         </text>
-        {[0, 1, 2, 3].map((index) => (
-          <g key={index}>
-            <rect
-              x={286 + index * 93}
-              y="510"
-              width="72"
-              height="39"
-              rx="8"
-              className="map-checkout"
-            />
-            <text x={322 + index * 93} y="533" className="map-service-label">
-              BILL {String(index + 1).padStart(2, "0")}
-            </text>
-          </g>
-        ))}
+        {[0, 1, 2, 3].map((index) => {
+          const destination = serviceDestinations[index + 4];
+          if (!destination) return null;
+          return (
+            <g
+              key={destination.id}
+              className={`map-service-point ${selectedDestination?.id === destination.id ? "selected" : ""}`}
+              onClick={() => onDestination?.(destination)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onDestination?.(destination);
+                }
+              }}
+              role={onDestination ? "button" : undefined}
+              tabIndex={onDestination ? 0 : undefined}
+              aria-label={`Navigate to ${destination.label}`}
+            >
+              {is3d && (
+                <polygon
+                  points={`${286 + index * 93},549 ${358 + index * 93},549 ${367 + index * 93},558 ${295 + index * 93},558`}
+                  className="map-checkout-depth"
+                />
+              )}
+              <rect
+                x={286 + index * 93}
+                y="510"
+                width="72"
+                height="39"
+                rx="8"
+                className="map-checkout"
+              />
+              <text x={destination.x} y="533" className="map-service-label">
+                BILL {String(index + 1).padStart(2, "0")}
+              </text>
+            </g>
+          );
+        })}
       </g>
+      {serviceDestinations.slice(0, 4).map((destination) => (
+        <g
+          key={destination.id}
+          className={`map-landmark ${selectedDestination?.id === destination.id ? "selected" : ""}`}
+          onClick={() => onDestination?.(destination)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              onDestination?.(destination);
+            }
+          }}
+          role={onDestination ? "button" : undefined}
+          tabIndex={onDestination ? 0 : undefined}
+          aria-label={`Navigate to ${destination.label}`}
+        >
+          <rect
+            x={destination.x - 20}
+            y={destination.y - 15}
+            width="40"
+            height="30"
+            fill="transparent"
+            pointerEvents="all"
+          />
+          <circle cx={destination.x} cy={destination.y} r="11" className="map-landmark-marker" />
+          {is3d && (
+            <>
+              <polygon
+                points={`${destination.x - 5},${destination.y + 4} ${destination.x + 5},${destination.y + 4} ${destination.x + 8},${destination.y + 8} ${destination.x - 2},${destination.y + 8}`}
+                className="map-landmark-depth"
+              />
+              <polygon
+                points={`${destination.x + 5},${destination.y - 5} ${destination.x + 8},${destination.y - 1} ${destination.x + 8},${destination.y + 8} ${destination.x + 5},${destination.y + 4}`}
+                className="map-landmark-depth-side"
+              />
+              <rect
+                x={destination.x - 5}
+                y={destination.y - 5}
+                width="10"
+                height="9"
+                rx="1"
+                className="map-landmark-cube"
+              />
+            </>
+          )}
+          <text x={destination.x - 15} y={destination.y + 3} className="map-landmark-label">
+            {destination.label}
+          </text>
+        </g>
+      ))}
 
       <g className="map-entrance-marker">
         <circle
@@ -299,7 +446,27 @@ function Floorplan({
           YOU ARE HERE · ENTRANCE
         </text>
       </g>
-      <g className="map-exit-marker">
+      <g
+        className="map-exit-marker map-landmark"
+        onClick={() => onDestination?.({ id: "exit", label: "Exit", ...layout.store.exit })}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            onDestination?.({ id: "exit", label: "Exit", ...layout.store.exit });
+          }
+        }}
+        role={onDestination ? "button" : undefined}
+        tabIndex={onDestination ? 0 : undefined}
+        aria-label="Navigate to store exit"
+      >
+        <rect
+          x={layout.store.exit.x - 28}
+          y={layout.store.exit.y - 14}
+          width="56"
+          height="62"
+          fill="transparent"
+          pointerEvents="all"
+        />
         <circle cx={layout.store.exit.x} cy={layout.store.exit.y} r="9" className="map-exit-core" />
         <text x={layout.store.exit.x} y={layout.store.exit.y + 41} className="map-terminal-label">
           EXIT
@@ -332,6 +499,8 @@ export function StoreMap({
   onAisle,
   selectedShelf,
   selectedAisle,
+  selectedDestination,
+  onDestination,
   onProductSelect,
   focusOnSelection = true,
 }: {
@@ -339,9 +508,11 @@ export function StoreMap({
   mini?: boolean;
   onShelf?: (aisle: number, shelf: number) => void;
   onAisle?: (aisle: number) => void;
+  onDestination?: (destination: MapDestination) => void;
   onProductSelect?: (productId: string) => void;
   selectedShelf?: ShelfLocation | null;
   selectedAisle?: number | null;
+  selectedDestination?: MapDestination | null;
   focusOnSelection?: boolean;
 }) {
   const { layout, products: catalogProducts } = useNavigator();
@@ -436,6 +607,24 @@ export function StoreMap({
             : "Ground floor"}{" "}
           · {layout.aisles.length} aisles
         </span>
+        <div className="map-inline-view-toggle" role="group" aria-label="Map view mode">
+          <button
+            type="button"
+            className={mapMode === "2D" ? "active" : ""}
+            aria-pressed={mapMode === "2D"}
+            onClick={() => setMapMode("2D")}
+          >
+            2D
+          </button>
+          <button
+            type="button"
+            className={mapMode === "3D" ? "active" : ""}
+            aria-pressed={mapMode === "3D"}
+            onClick={() => setMapMode("3D")}
+          >
+            <Box aria-hidden="true" /> 3D
+          </button>
+        </div>
       </div>
       <div
         className={`map-surface ${fullScreen ? "is-fullscreen" : ""} ${mapMode === "3D" ? "is-3d" : ""}`}
@@ -593,8 +782,11 @@ export function StoreMap({
               products={products}
               {...(onShelf ? { onShelf } : {})}
               {...(onAisle ? { onAisle } : {})}
+              {...(onDestination ? { onDestination } : {})}
               selectedShelf={selectedShelf ?? null}
               selectedAisle={selectedAisle ?? null}
+              selectedDestination={selectedDestination ?? null}
+              is3d={mapMode === "3D"}
             />
           </TransformComponent>
         </TransformWrapper>

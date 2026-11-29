@@ -22,9 +22,10 @@ import { SmoothInput } from "@/components/ui/skiper-ui/skiper106";
 import { useNavigator } from "@/context/navigator-context";
 import { ProductCard } from "./product-card";
 import { CategoryIcon } from "./category-icon";
-import { StoreMap } from "./store-map";
+import { StoreMap, type MapDestination } from "./store-map";
 import { searchProducts } from "@/services/mock-data";
-import { getRouteMetrics, orderRouteProducts } from "@/data/navigation";
+import { getDistanceFromEntrance, getRouteMetrics, orderRouteProducts } from "@/data/navigation";
+import { getLocation } from "@/data/store-layout";
 import banner from "@/assets/dmart-banner.png";
 export function Breadcrumb({ label }: { label: string }) {
   return (
@@ -583,6 +584,7 @@ export function MapView({ product = "", all = false }: { product?: string; all?:
   const { products, list, addToList, layout } = useNavigator();
   const [shelf, setShelf] = useState<{ aisle: number; shelf: number } | null>(null);
   const [selectedAisle, setSelectedAisle] = useState<number | null>(null);
+  const [selectedDestination, setSelectedDestination] = useState<MapDestination | null>(null);
   const [exploreSelection, setExploreSelection] = useState(false);
   const [navigationStarted, setNavigationStarted] = useState(false);
   const [query, setQuery] = useState("");
@@ -620,6 +622,19 @@ export function MapView({ product = "", all = false }: { product?: string; all?:
     [layout, visibleProducts],
   );
   const routeMetrics = getRouteMetrics(visibleProducts, layout);
+  const selectedMapTarget = selectedDestination
+    ? { x: selectedDestination.x, y: selectedDestination.y }
+    : shelf
+      ? getLocation(shelf.aisle, shelf.shelf, layout.shelves)
+      : selectedAisle
+        ? (() => {
+            const aisle = layout.aisles.find((item) => item.id === selectedAisle);
+            return aisle ? { x: aisle.x + aisle.width / 2, y: aisle.y + aisle.height / 2 } : null;
+          })()
+        : null;
+  const selectedMapDistance = selectedMapTarget
+    ? getDistanceFromEntrance(selectedMapTarget, layout)
+    : null;
   const suggestions = query ? searchProducts(products, query).slice(0, 5) : [];
   const singleSelected = selected.length === 1 ? selected[0] : undefined;
   const displayedShelf = exploreSelection
@@ -629,11 +644,13 @@ export function MapView({ product = "", all = false }: { product?: string; all?:
       : null;
   const displayedAisle = exploreSelection ? selectedAisle : (singleSelected?.aisle ?? null);
   const selectionTitle = exploreSelection
-    ? shelf
-      ? `Aisle ${shelf.aisle} · Shelf ${shelf.shelf}`
-      : selectedAisle
-        ? `Aisle ${selectedAisle} · ${aisleProducts.length} products`
-        : "Explore a shelf"
+    ? selectedDestination
+      ? selectedDestination.label
+      : shelf
+        ? `Aisle ${shelf.aisle} · Shelf ${shelf.shelf}`
+        : selectedAisle
+          ? `Aisle ${selectedAisle} · ${aisleProducts.length} products`
+          : "Explore a shelf"
     : visibleProducts.length
       ? visibleProducts.length === 1
         ? "Your product location"
@@ -643,6 +660,7 @@ export function MapView({ product = "", all = false }: { product?: string; all?:
   const selectShelf = (aisle: number, shelfNumber: number) => {
     setShelf({ aisle, shelf: shelfNumber });
     setSelectedAisle(aisle);
+    setSelectedDestination(null);
     setExploreSelection(true);
     setNavigationStarted(false);
   };
@@ -650,6 +668,15 @@ export function MapView({ product = "", all = false }: { product?: string; all?:
   const selectAisle = (aisle: number) => {
     setShelf(null);
     setSelectedAisle(aisle);
+    setSelectedDestination(null);
+    setExploreSelection(true);
+    setNavigationStarted(false);
+  };
+
+  const selectDestination = (destination: MapDestination) => {
+    setShelf(null);
+    setSelectedAisle(null);
+    setSelectedDestination(destination);
     setExploreSelection(true);
     setNavigationStarted(false);
   };
@@ -696,6 +723,7 @@ export function MapView({ product = "", all = false }: { product?: string; all?:
                     setQuery("");
                     setShelf(null);
                     setSelectedAisle(null);
+                    setSelectedDestination(null);
                     setExploreSelection(false);
                     setNavigationStarted(false);
                   }}
@@ -720,12 +748,15 @@ export function MapView({ product = "", all = false }: { product?: string; all?:
           products={visibleProducts}
           onShelf={selectShelf}
           onAisle={selectAisle}
+          onDestination={selectDestination}
+          selectedDestination={selectedDestination}
           selectedShelf={displayedShelf}
           selectedAisle={displayedAisle}
           onProductSelect={(id) => {
             navigate({ to: "/map", search: { product: id } });
             setShelf(null);
             setSelectedAisle(null);
+            setSelectedDestination(null);
             setExploreSelection(false);
             setNavigationStarted(false);
           }}
@@ -735,6 +766,18 @@ export function MapView({ product = "", all = false }: { product?: string; all?:
             {exploreSelection ? "MAP SELECTION" : all ? "SHOPPING LIST ROUTE" : "NAVIGATION"}
           </span>
           <h3>{selectionTitle}</h3>
+          {exploreSelection && !visibleProducts.length && selectedMapDistance !== null && (
+            <div className="map-route-metrics">
+              <div>
+                <strong>{selectedMapDistance} m</strong>
+                <span>Shortest route from entrance</span>
+              </div>
+              <div>
+                <strong>{Math.max(1, Math.ceil(selectedMapDistance / 72))} min</strong>
+                <span>Walking estimate</span>
+              </div>
+            </div>
+          )}
           {visibleProducts.length ? (
             <>
               <div className="map-route-metrics">
@@ -790,6 +833,12 @@ export function MapView({ product = "", all = false }: { product?: string; all?:
                 </p>
               )}
             </>
+          ) : exploreSelection && selectedDestination ? (
+            <div className="map-empty-selection">
+              <Navigation size={22} />
+              <strong>{selectedDestination.label}</strong>
+              <span>Follow the highlighted walkway from the store entrance.</span>
+            </div>
           ) : exploreSelection && shelf ? (
             <div className="map-empty-selection">
               <MapPin size={22} />
