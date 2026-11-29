@@ -97,10 +97,7 @@ export function Dashboard() {
       <Breadcrumb label="Dashboard" />
       <div className="title-row">
         <div>
-          <h1 className="page-title">
-            Hello{user ? `, ${user.split(" ")[0]}` : ", shopper"}{" "}
-            <span className="text-xl">👋</span>
-          </h1>
+          <h1 className="page-title">Hello{user ? `, ${user.split(" ")[0]}` : ", shopper"}</h1>
           <p className="page-subtitle">
             Find the right aisle, shelf, and a clear route through your store.
           </p>
