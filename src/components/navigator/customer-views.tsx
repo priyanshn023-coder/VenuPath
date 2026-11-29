@@ -24,6 +24,7 @@ import { ProductCard } from "./product-card";
 import { CategoryIcon } from "./category-icon";
 import { StoreMap } from "./store-map";
 import { aisles as floorplanAisles } from "@/data/store-layout";
+import { images } from "@/data/products";
 import { searchProducts } from "@/services/mock-data";
 import { getRouteMetrics, orderRouteProducts } from "@/data/navigation";
 import banner from "@/assets/dmart-banner.png";
@@ -96,10 +97,7 @@ export function Dashboard() {
       <Breadcrumb label="Dashboard" />
       <div className="title-row">
         <div>
-          <h1 className="page-title">
-            Hello{user ? `, ${user.split(" ")[0]}` : ", shopper"}{" "}
-            <span className="text-xl">👋</span>
-          </h1>
+          <h1 className="page-title">Hello{user ? `, ${user.split(" ")[0]}` : ", shopper"}</h1>
           <p className="page-subtitle">
             Find the right aisle, shelf, and a clear route through your store.
           </p>
@@ -468,23 +466,38 @@ export function CategoriesView() {
         </div>
       </div>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
-        {categories.map((c) => (
-          <Link
-            key={c.id}
-            to="/search"
-            search={{ c: c.id }}
-            className="flex flex-col items-center rounded-lg border bg-card p-7 text-center transition-colors hover:bg-accent"
-          >
-            <span className="mb-4 text-primary">
-              <CategoryIcon name={c.icon} />
-            </span>
-            <h2 className="text-sm font-semibold">{c.name}</h2>
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              {products.filter((p) => p.isActive && p.category === c.id).length} products
-              <ChevronRight size={12} className="ml-1 inline" />
-            </p>
-          </Link>
-        ))}
+        {categories.map((c) => {
+          const categoryProducts = products.filter(
+            (product) => product.isActive && product.category === c.id,
+          );
+          const categoryImage =
+            categoryProducts.find((product) => product.imagePath)?.image ??
+            categoryProducts[0]?.image ??
+            images[c.image];
+          return (
+            <Link
+              key={c.id}
+              to="/search"
+              search={{ c: c.id }}
+              className="flex flex-col items-center rounded-lg border bg-card p-7 text-center transition-colors hover:bg-accent"
+            >
+              <img
+                src={categoryImage}
+                alt=""
+                loading="lazy"
+                className="mb-4 h-24 w-24 rounded-lg object-cover"
+              />
+              <span className="mb-4 text-primary">
+                <CategoryIcon name={c.icon} />
+              </span>
+              <h2 className="text-sm font-semibold">{c.name}</h2>
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                {categoryProducts.length} products
+                <ChevronRight size={12} className="ml-1 inline" />
+              </p>
+            </Link>
+          );
+        })}
       </div>
     </>
   );

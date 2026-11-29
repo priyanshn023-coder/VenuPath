@@ -130,7 +130,7 @@ export async function fetchCatalogSnapshot(): Promise<CatalogSnapshot> {
     const shelfId = locationsByProduct.get(row.id);
     const shelf = shelfId ? shelvesById.get(shelfId) : undefined;
     const inventory = inventoryByProduct.get(row.id);
-    const image = images[row.image_key];
+    const image = row.image_path ? getProductImageUrl(row.image_path) : images[row.image_key];
 
     if (!shelf) {
       throw new Error(`Product "${row.name}" has no valid store shelf assignment.`);
@@ -152,6 +152,7 @@ export async function fetchCatalogSnapshot(): Promise<CatalogSnapshot> {
       aisle: shelf.aisle,
       shelf: shelf.shelf,
       imageKey: row.image_key,
+      imagePath: row.image_path,
       image,
       description: row.description,
       isActive: row.is_active,
@@ -268,7 +269,51 @@ export async function saveShoppingList(listId: string, items: ListItem[]): Promi
   throwOnError(error, "Saving your shopping list");
 }
 
+const PRODUCT_IMAGE_BUCKET = "product-images";
+const PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+const PRODUCT_IMAGE_EXTENSIONS: Record<string, string> = {
+  "image/avif": "avif",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+
+export function getProductImageUrl(path: string): string {
+  return getSupabaseClient().storage.from(PRODUCT_IMAGE_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+export async function uploadProductImage(file: File, productId: string): Promise<string> {
+  const extension = PRODUCT_IMAGE_EXTENSIONS[file.type];
+  if (!extension) throw new Error("Choose a JPEG, PNG, WebP, or AVIF image.");
+  if (file.size > PRODUCT_IMAGE_MAX_BYTES)
+    throw new Error("Product images must be 5 MB or smaller.");
+
+  const path = `${productId}/${crypto.randomUUID()}.${extension}`;
+  const { error } = await getSupabaseClient()
+    .storage.from(PRODUCT_IMAGE_BUCKET)
+    .upload(path, file, { contentType: file.type, upsert: false });
+  throwOnError(error, "Uploading the product image");
+  return path;
+}
+
+export async function removeProductImage(path: string): Promise<void> {
+  const { error } = await getSupabaseClient().storage.from(PRODUCT_IMAGE_BUCKET).remove([path]);
+  throwOnError(error, "Removing the product image");
+}
+
 export async function saveProduct(product: Product): Promise<void> {
+  const client = getSupabaseClient();
+  let oldPath: string | null | undefined;
+  if (product.imagePath !== undefined) {
+    const existingImage = await client
+      .from("products")
+      .select("image_path")
+      .eq("id", product.id)
+      .maybeSingle();
+    throwOnError(existingImage.error, "Loading the existing product image");
+    oldPath = existingImage.data?.image_path;
+  }
+
   const payload: Json = {
     id: product.id,
     name: product.name,
@@ -290,6 +335,18 @@ export async function saveProduct(product: Product): Promise<void> {
   });
 
   throwOnError(error, "Saving the product");
+
+  if (product.imagePath !== undefined) {
+    const { error: imagePathError } = await client.rpc("admin_set_product_image", {
+      p_product_id: product.id,
+      p_image_path: product.imagePath,
+    });
+    throwOnError(imagePathError, "Saving the product image path");
+
+    if (oldPath && oldPath !== product.imagePath) {
+      await removeProductImage(oldPath);
+    }
+  }
 }
 
 export async function archiveProduct(productId: string): Promise<void> {

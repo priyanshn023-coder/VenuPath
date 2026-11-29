@@ -14,6 +14,7 @@ import {
   ArrowRight,
   ShieldCheck,
   Navigation,
+  Upload,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNavigator } from "@/context/navigator-context";
@@ -25,6 +26,105 @@ import { CategoryIcon } from "./category-icon";
 import { StoreMap } from "./store-map";
 import { Breadcrumb } from "./customer-views";
 import { toast } from "sonner";
+import {
+  getProductImageUrl,
+  removeProductImage,
+  uploadProductImage,
+} from "@/services/supabase-data";
+
+function ProductImageField({
+  productId,
+  initialPath,
+}: {
+  productId: string;
+  initialPath?: string | null;
+}) {
+  const [imagePath, setImagePath] = useState(initialPath ?? "");
+  const [uploading, setUploading] = useState(false);
+  const imageUrl = imagePath ? getProductImageUrl(imagePath) : null;
+
+  return (
+    <div className="col-span-2">
+      <span className="input-label">Product image</span>
+      {(initialPath !== undefined || imagePath) && (
+        <input type="hidden" name="imagePath" value={imagePath} />
+      )}
+      <div className="mt-2 flex flex-wrap items-center gap-3 rounded-lg border border-border p-3">
+        {imageUrl ? (
+          <img
+            src={imageUrl}
+            alt="Product image preview"
+            className="h-20 w-20 rounded-md border object-cover"
+          />
+        ) : (
+          <div className="flex h-20 w-20 items-center justify-center rounded-md bg-muted text-muted-foreground">
+            <Upload size={20} aria-hidden="true" />
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-xs font-medium hover:bg-accent">
+            <Upload size={14} aria-hidden="true" />
+            {uploading ? "Uploading…" : imagePath ? "Replace image" : "Upload image"}
+            <input
+              type="file"
+              className="sr-only"
+              accept="image/jpeg,image/png,image/webp,image/avif"
+              aria-label="Upload a product image"
+              disabled={uploading}
+              onChange={async (event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (!file) return;
+                setUploading(true);
+                try {
+                  const nextPath = await uploadProductImage(file, productId);
+                  if (imagePath && imagePath !== initialPath) {
+                    await removeProductImage(imagePath);
+                  }
+                  setImagePath(nextPath);
+                } catch (error) {
+                  toast.error(
+                    error instanceof Error ? error.message : "Could not upload product image.",
+                  );
+                } finally {
+                  setUploading(false);
+                }
+              }}
+            />
+          </label>
+          {imagePath && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={uploading}
+              onClick={async () => {
+                if (imagePath !== initialPath) {
+                  try {
+                    await removeProductImage(imagePath);
+                  } catch (error) {
+                    toast.error(
+                      error instanceof Error ? error.message : "Could not remove product image.",
+                    );
+                    return;
+                  }
+                }
+                setImagePath("");
+              }}
+            >
+              <Trash2 size={14} />
+              Remove
+            </Button>
+          )}
+        </div>
+        <p className="w-full text-xs text-muted-foreground">
+          JPEG, PNG, WebP, or AVIF · up to 5 MB. Leave empty to use the existing product image.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function AdminNav() {
   return (
     <div className="mb-6 flex flex-wrap gap-2">
@@ -159,6 +259,7 @@ export function ProductManagement() {
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Product | null>(null);
   const [creating, setCreating] = useState(false);
+  const [newProductId, setNewProductId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Product | null>(null);
   const rows = searchProducts(products, query, "all", true);
   const draft = editing;
@@ -172,6 +273,7 @@ export function ProductManagement() {
         </div>
         <Button
           onClick={() => {
+            setNewProductId(crypto.randomUUID());
             setCreating(true);
             setEditing(null);
           }}
@@ -319,8 +421,11 @@ export function ProductManagement() {
                 const shelf = Number(data.get("shelf"));
                 const name = String(data.get("name")).trim();
                 const imageKey = String(data.get("image"));
+                const imagePath = data.has("imagePath")
+                  ? String(data.get("imagePath") ?? "").trim() || null
+                  : undefined;
                 const p: Product = {
-                  id: draft?.id ?? crypto.randomUUID(),
+                  id: draft?.id ?? newProductId ?? crypto.randomUUID(),
                   name,
                   brand: String(data.get("brand")).trim(),
                   category: String(data.get("category")),
@@ -329,7 +434,10 @@ export function ProductManagement() {
                   aisle,
                   shelf,
                   imageKey,
-                  image: images[imageKey] ?? images["milk"] ?? "",
+                  ...(imagePath !== undefined ? { imagePath } : {}),
+                  image: imagePath
+                    ? getProductImageUrl(imagePath)
+                    : (images[imageKey] ?? images["milk"] ?? ""),
                   description: String(data.get("description")),
                   isActive: true,
                   available: data.get("available") === "on",
@@ -486,6 +594,11 @@ export function ProductManagement() {
                     ))}
                   </select>
                 </div>
+                <ProductImageField
+                  key={draft?.id ?? newProductId ?? "new-product"}
+                  productId={draft?.id ?? newProductId ?? "new-product"}
+                  {...(draft?.imagePath !== undefined ? { initialPath: draft.imagePath } : {})}
+                />
                 <div className="col-span-2">
                   <label htmlFor="product-description" className="input-label">
                     Description
