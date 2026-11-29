@@ -23,6 +23,7 @@ import { useNavigator } from "@/context/navigator-context";
 import { ProductCard } from "./product-card";
 import { CategoryIcon } from "./category-icon";
 import { StoreMap } from "./store-map";
+import { aisles as floorplanAisles } from "@/data/store-layout";
 import { searchProducts } from "@/services/mock-data";
 import { getRouteMetrics, orderRouteProducts } from "@/data/navigation";
 import banner from "@/assets/dmart-banner.png";
@@ -193,7 +194,7 @@ export function Dashboard() {
               <MapPin size={14} />
               {layout.store.address}
             </span>
-            <span>{layout.aisles.length} aisles · Ground floor</span>
+            <span>{floorplanAisles.length} aisles · Ground floor</span>
             <Link to="/map">
               Explore full map
               <ArrowUpRight size={14} />
@@ -245,7 +246,7 @@ export function Dashboard() {
                   <span>AISLE</span>
                   <strong>{String(featuredProduct.aisle).padStart(2, "0")}</strong>
                   <small>
-                    {layout.aisles.find((aisle) => aisle.id === featuredProduct.aisle)?.name}
+                    {floorplanAisles.find((aisle) => aisle.id === featuredProduct.aisle)?.name}
                   </small>
                 </div>
                 <div>
@@ -327,7 +328,7 @@ export function Dashboard() {
           </span>
           <div>
             <h3>Explore Store Map</h3>
-            <p>Browse all {layout.aisles.length} aisles and shelves</p>
+            <p>Browse all {floorplanAisles.length} aisles and shelves</p>
           </div>
           <ChevronRight className="ml-auto text-muted-foreground" size={16} />
         </Link>
@@ -540,7 +541,7 @@ export function ProductDetails({ id }: { id: string }) {
             <div>
               <p>Section</p>
               <strong className="!text-xs">
-                {layout.aisles.find((a) => a.id === p.aisle)?.name}
+                {floorplanAisles.find((a) => a.id === p.aisle)?.name}
               </strong>
             </div>
           </div>
@@ -661,7 +662,7 @@ export function MapView({ product = "", all = false }: { product?: string; all?:
         <div>
           <h1 className="page-title">Interactive store map</h1>
           <p className="page-subtitle">
-            Explore {layout.aisles.length} aisles, inspect exact shelves, and preview an
+            Explore {floorplanAisles.length} aisles, inspect exact shelves, and preview an
             entrance-to-item route.
           </p>
         </div>
@@ -753,7 +754,7 @@ export function MapView({ product = "", all = false }: { product?: string; all?:
                         Aisle {String(p.aisle).padStart(2, "0")} · Shelf{" "}
                         {String(p.shelf).padStart(2, "0")}
                       </span>
-                      <small>{layout.aisles.find((aisle) => aisle.id === p.aisle)?.name}</small>
+                      <small>{floorplanAisles.find((aisle) => aisle.id === p.aisle)?.name}</small>
                     </div>
                     <Button
                       type="button"
@@ -794,7 +795,7 @@ export function MapView({ product = "", all = false }: { product?: string; all?:
           ) : exploreSelection && selectedAisle ? (
             <div className="map-empty-selection">
               <MapPin size={22} />
-              <strong>{layout.aisles.find((aisle) => aisle.id === selectedAisle)?.name}</strong>
+              <strong>{floorplanAisles.find((aisle) => aisle.id === selectedAisle)?.name}</strong>
               <span>No products are assigned to this aisle yet.</span>
             </div>
           ) : (

@@ -2706,7 +2706,7 @@
 }
 
 .map-surface {
-  height: clamp(500px, 56vw, 670px);
+  height: clamp(360px, 42vw, 560px);
   background-color: oklch(0.97 0.01 145);
   background-image: radial-gradient(oklch(0.86 0.02 145 / 0.5) 0.65px, transparent 0.65px);
   background-size: 14px 14px;

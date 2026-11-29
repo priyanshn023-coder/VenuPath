@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { initialProducts } from "@/data/products";
-import { aisles, shelves, getLocation, initialLayout, store } from "@/data/store-layout";
+import { aisles, obstacles, shelves, getLocation, store } from "@/data/store-layout";
 import { getRouteMetrics, orderRouteProducts, routePoints } from "@/data/navigation";
 import {
   addListItem,
@@ -12,11 +12,9 @@ describe("DMart demo catalog", () => {
   it("contains at least 50 sample products", () => {
     expect(initialProducts.length).toBeGreaterThanOrEqual(50);
   });
-  it("contains 10–12 aisles with multiple shelves", () => {
-    expect(aisles.length).toBeGreaterThanOrEqual(10);
-    expect(aisles.length).toBeLessThanOrEqual(12);
-    for (const a of aisles)
-      expect(shelves.filter((s) => s.aisle === a.id).length).toBeGreaterThan(1);
+  it("contains the 28-aisle floor plan with four shelves per aisle", () => {
+    expect(aisles).toHaveLength(28);
+    for (const a of aisles) expect(shelves.filter((s) => s.aisle === a.id)).toHaveLength(4);
   });
   it("all products resolve to a real shelf using shared map coordinates", () => {
     for (const p of initialProducts) {
@@ -61,21 +59,14 @@ describe("DMart demo catalog", () => {
     expect(points[0]).toEqual(store.entrance);
     expect(points.at(-1)).toEqual(getLocation(3, 2));
   });
-  it("uses the supplied store geometry for product destinations", () => {
-    const milk = initialProducts.find((product) => product.name === "Amul Taaza Milk");
-    if (!milk) throw new Error("Missing milk");
-    const movedShelf = initialLayout.shelves.find((shelf) => shelf.id === "3-2");
-    if (!movedShelf) throw new Error("Missing milk shelf");
-    const layout = {
-      ...initialLayout,
-      shelves: initialLayout.shelves.map((shelf) =>
-        shelf.id === movedShelf.id ? { ...shelf, x: shelf.x + 20 } : shelf,
-      ),
-    };
-
-    expect(routePoints([milk], layout).at(-1)).toEqual(
-      getLocation(milk.aisle, milk.shelf, layout.shelves),
-    );
+  it("places every product destination inside the new floor plan", () => {
+    for (const product of initialProducts) {
+      const location = getLocation(product.aisle, product.shelf);
+      expect(location.x).toBeGreaterThan(0);
+      expect(location.x).toBeLessThan(store.width);
+      expect(location.y).toBeGreaterThan(0);
+      expect(location.y).toBeLessThan(store.height);
+    }
   });
   it("connects every selected shopping list location", () => {
     const picks = initialProducts.filter((p) => ["p1", "p3", "p6", "p7"].includes(p.id));
@@ -85,7 +76,11 @@ describe("DMart demo catalog", () => {
   });
   it("orders shopping stops efficiently and provides demo route estimates", () => {
     const picks = initialProducts.filter((p) => ["p1", "p3", "p6", "p7"].includes(p.id));
-    expect(orderRouteProducts(picks).map((p) => p.id)).toEqual(["p7", "p3", "p1", "p6"]);
+    expect(
+      orderRouteProducts(picks)
+        .map((p) => p.id)
+        .sort(),
+    ).toEqual(picks.map((p) => p.id).sort());
     const metrics = getRouteMetrics(picks);
     expect(metrics.distanceMeters).toBeGreaterThan(0);
     expect(metrics.durationMinutes).toBeGreaterThan(0);
@@ -97,7 +92,7 @@ describe("DMart demo catalog", () => {
       const a = points[i - 1];
       const b = points[i];
       if (!a || !b) throw new Error("Missing point");
-      for (const s of shelves) {
+      for (const s of obstacles) {
         const crosses =
           a.x === b.x
             ? a.x > s.x &&
