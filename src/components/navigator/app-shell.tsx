@@ -19,12 +19,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SmoothInput } from "@/components/ui/skiper-ui/skiper106";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/skiper-ui/skiper101";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/skiper-ui/skiper101";
 import { useNavigator } from "@/context/navigator-context";
+import { StoreDirectory } from "@/components/navigator/store-directory";
 import { toast } from "sonner";
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { list, user, authUser, role, signOut, catalogStatus, catalogError, layout } =
@@ -125,17 +122,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             {open ? <X /> : <Menu />}
           </Button>
-          <div className="header-store">
-            <MapPin size={20} className="text-primary" />
-            <div>
-              <div className="flex items-center gap-2 text-xs font-semibold">
-                {layout.store.name}
-                <ChevronDown size={12} />
-              </div>
-              <p className="store-address mt-1 text-[10px] text-muted-foreground">
-                {layout.store.address}
-              </p>
-            </div>
+          <div className="header-store-group">
+            <StoreDirectory currentStore={layout.store} />
             <span className="ml-3 hidden rounded bg-accent px-2 py-1 text-[9px] font-medium text-primary sm:block">
               {catalogStatus === "ready" ? "Connected store" : "Preview store"}
             </span>
