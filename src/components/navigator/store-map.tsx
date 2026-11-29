@@ -30,8 +30,8 @@ export type MapDestination = { id: string; label: string; x: number; y: number }
 const serviceDestinations: MapDestination[] = [
   { id: "bulk-food", label: "Bulk food", x: 750, y: 100 },
   { id: "toys", label: "Toys", x: 750, y: 220 },
-  { id: "washroom", label: "Washroom", x: 270, y: 470 },
-  { id: "changing-room", label: "Changing room", x: 360, y: 470 },
+  { id: "washroom", label: "Washroom", x: 610, y: 470 },
+  { id: "changing-room", label: "Changing room", x: 700, y: 470 },
   ...[0, 1, 2, 3].map((index) => ({
     id: `counter-${index + 1}`,
     label: `Counter ${index + 1}`,
