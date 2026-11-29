@@ -112,10 +112,6 @@ function Floorplan({
       <text x="49" y="53" className="map-store-title">
         {layout.store.name}
       </text>
-      <text x="850" y="52" textAnchor="end" className="map-floor-label">
-        GROUND FLOOR · {layout.aisles.length} AISLES
-      </text>
-
       <rect
         x="33"
         y="70"
