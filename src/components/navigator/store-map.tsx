@@ -28,10 +28,10 @@ type ShelfLocation = { aisle: number; shelf: number };
 export type MapDestination = { id: string; label: string; x: number; y: number };
 
 const serviceDestinations: MapDestination[] = [
-  { id: "bulk-food", label: "Bulk food", x: 750, y: 100 },
-  { id: "toys", label: "Toys", x: 750, y: 220 },
-  { id: "washroom", label: "Washroom", x: 610, y: 470 },
-  { id: "changing-room", label: "Changing room", x: 700, y: 470 },
+  { id: "bulk-food", label: "Bulk food", x: 850, y: 100 },
+  { id: "toys", label: "Toys", x: 850, y: 220 },
+  { id: "washroom", label: "Washroom", x: 760, y: 470 },
+  { id: "changing-room", label: "Changing room", x: 850, y: 470 },
   ...[0, 1, 2, 3].map((index) => ({
     id: `counter-${index + 1}`,
     label: `Counter ${index + 1}`,
@@ -106,20 +106,20 @@ function Floorplan({
           <path d="M0,0 L8,4 L0,8 Z" className="map-route-arrow" />
         </marker>
       </defs>
-      <rect x="18" y="18" width="764" height="560" rx="18" className="map-store-shell" />
-      <rect x="22" y="22" width="756" height="552" rx="16" fill={`url(#${floorGridId})`} />
-      <rect x="30" y="29" width="740" height="38" rx="9" className="map-title-band" />
+      <rect x="18" y="18" width="864" height="560" rx="18" className="map-store-shell" />
+      <rect x="22" y="22" width="856" height="552" rx="16" fill={`url(#${floorGridId})`} />
+      <rect x="30" y="29" width="840" height="38" rx="9" className="map-title-band" />
       <text x="49" y="53" className="map-store-title">
         {layout.store.name}
       </text>
-      <text x="750" y="52" textAnchor="end" className="map-floor-label">
+      <text x="850" y="52" textAnchor="end" className="map-floor-label">
         GROUND FLOOR · {layout.aisles.length} AISLES
       </text>
 
       <rect
         x="33"
         y="70"
-        width="734"
+        width="834"
         height="184"
         rx="12"
         className="map-department-zone fresh-zone"
@@ -127,16 +127,16 @@ function Floorplan({
       <rect
         x="33"
         y="299"
-        width="734"
+        width="834"
         height="190"
         rx="12"
         className="map-department-zone home-zone"
       />
-      <rect x="33" y="258" width="734" height="34" rx="8" className="map-walkway" />
+      <rect x="33" y="258" width="834" height="34" rx="8" className="map-walkway" />
       <text x="400" y="279" className="map-walkway-label">
         MAIN WALKWAY
       </text>
-      <rect x="33" y="464" width="734" height="31" rx="8" className="map-walkway" />
+      <rect x="33" y="464" width="834" height="31" rx="8" className="map-walkway" />
       <text x="400" y="484" className="map-walkway-label">
         FRONT WALKWAY
       </text>

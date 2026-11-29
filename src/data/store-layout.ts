@@ -43,7 +43,7 @@ export const store: StoreInfo = {
   hours: "9:00 AM – 10:00 PM",
   entrance: { x: 95, y: 555 },
   exit: { x: 700, y: 555 },
-  width: 800,
+  width: 900,
   height: 610,
 };
 
