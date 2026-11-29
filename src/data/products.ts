@@ -31,6 +31,7 @@ export interface Product {
   aisle: number;
   shelf: number;
   imageKey: string;
+  imagePath?: string | null;
   image: string;
   description: string;
   isActive: boolean;

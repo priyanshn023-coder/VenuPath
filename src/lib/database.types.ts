@@ -60,6 +60,7 @@ export type Database = {
           size: string;
           description: string;
           image_key: string;
+          image_path: string | null;
           is_active: boolean;
         }
       >;
@@ -143,6 +144,10 @@ export type Database = {
       };
       admin_archive_product: {
         Args: { p_product_id: string };
+        Returns: undefined;
+      };
+      admin_set_product_image: {
+        Args: { p_product_id: string; p_image_path: string | null };
         Returns: undefined;
       };
     };
