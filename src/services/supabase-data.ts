@@ -303,12 +303,16 @@ export async function removeProductImage(path: string): Promise<void> {
 
 export async function saveProduct(product: Product): Promise<void> {
   const client = getSupabaseClient();
-  const existingImage = await client
-    .from("products")
-    .select("image_path")
-    .eq("id", product.id)
-    .maybeSingle();
-  throwOnError(existingImage.error, "Loading the existing product image");
+  let oldPath: string | null | undefined;
+  if (product.imagePath !== undefined) {
+    const existingImage = await client
+      .from("products")
+      .select("image_path")
+      .eq("id", product.id)
+      .maybeSingle();
+    throwOnError(existingImage.error, "Loading the existing product image");
+    oldPath = existingImage.data?.image_path;
+  }
 
   const payload: Json = {
     id: product.id,
@@ -332,15 +336,16 @@ export async function saveProduct(product: Product): Promise<void> {
 
   throwOnError(error, "Saving the product");
 
-  const { error: imagePathError } = await client.rpc("admin_set_product_image", {
-    p_product_id: product.id,
-    p_image_path: product.imagePath ?? null,
-  });
-  throwOnError(imagePathError, "Saving the product image path");
+  if (product.imagePath !== undefined) {
+    const { error: imagePathError } = await client.rpc("admin_set_product_image", {
+      p_product_id: product.id,
+      p_image_path: product.imagePath,
+    });
+    throwOnError(imagePathError, "Saving the product image path");
 
-  const oldPath = existingImage.data?.image_path;
-  if (oldPath && oldPath !== product.imagePath) {
-    await removeProductImage(oldPath);
+    if (oldPath && oldPath !== product.imagePath) {
+      await removeProductImage(oldPath);
+    }
   }
 }
 

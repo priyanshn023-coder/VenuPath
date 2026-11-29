@@ -40,8 +40,10 @@ BEGIN
   END IF;
 
   IF p_image_path IS NOT NULL AND (
-    char_length(p_image_path) > 512
-    OR left(p_image_path, char_length(p_product_id) + 1) <> p_product_id || '/'
+    p_product_id IS NULL
+    OR char_length(p_image_path) > 512
+    OR char_length(p_image_path) <= char_length(p_product_id) + 1
+    OR left(p_image_path, char_length(p_product_id) + 1) <> (p_product_id || '/')
     OR position('/' IN substring(p_image_path FROM char_length(p_product_id) + 2)) > 0
   ) THEN
     RAISE EXCEPTION 'The product image path is invalid.'

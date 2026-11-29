@@ -46,7 +46,9 @@ function ProductImageField({
   return (
     <div className="col-span-2">
       <span className="input-label">Product image</span>
-      <input type="hidden" name="imagePath" value={imagePath} />
+      {(initialPath !== undefined || imagePath) && (
+        <input type="hidden" name="imagePath" value={imagePath} />
+      )}
       <div className="mt-2 flex flex-wrap items-center gap-3 rounded-lg border border-border p-3">
         {imageUrl ? (
           <img
@@ -419,7 +421,9 @@ export function ProductManagement() {
                 const shelf = Number(data.get("shelf"));
                 const name = String(data.get("name")).trim();
                 const imageKey = String(data.get("image"));
-                const imagePath = String(data.get("imagePath") ?? "").trim() || null;
+                const imagePath = data.has("imagePath")
+                  ? String(data.get("imagePath") ?? "").trim() || null
+                  : undefined;
                 const p: Product = {
                   id: draft?.id ?? newProductId ?? crypto.randomUUID(),
                   name,
@@ -430,7 +434,7 @@ export function ProductManagement() {
                   aisle,
                   shelf,
                   imageKey,
-                  imagePath,
+                  ...(imagePath !== undefined ? { imagePath } : {}),
                   image: imagePath
                     ? getProductImageUrl(imagePath)
                     : (images[imageKey] ?? images["milk"] ?? ""),
@@ -593,7 +597,7 @@ export function ProductManagement() {
                 <ProductImageField
                   key={draft?.id ?? newProductId ?? "new-product"}
                   productId={draft?.id ?? newProductId ?? "new-product"}
-                  initialPath={draft?.imagePath ?? null}
+                  {...(draft?.imagePath !== undefined ? { initialPath: draft.imagePath } : {})}
                 />
                 <div className="col-span-2">
                   <label htmlFor="product-description" className="input-label">
