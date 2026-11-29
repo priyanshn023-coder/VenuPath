@@ -30,8 +30,8 @@ export type MapDestination = { id: string; label: string; x: number; y: number }
 const serviceDestinations: MapDestination[] = [
   { id: "bulk-food", label: "Bulk food", x: 850, y: 100 },
   { id: "toys", label: "Toys", x: 850, y: 220 },
-  { id: "washroom", label: "Washroom", x: 760, y: 470 },
-  { id: "changing-room", label: "Changing room", x: 850, y: 470 },
+  { id: "washroom", label: "Washroom", x: 850, y: 470 },
+  { id: "changing-room", label: "Changing room", x: 850, y: 350 },
   ...[0, 1, 2, 3].map((index) => ({
     id: `counter-${index + 1}`,
     label: `Counter ${index + 1}`,
@@ -386,7 +386,37 @@ function Floorplan({
             fill="transparent"
             pointerEvents="all"
           />
-          <circle cx={destination.x} cy={destination.y} r="11" className="map-landmark-marker" />
+          <circle cx={destination.x} cy={destination.y} r="13" className="map-landmark-marker" />
+          <g
+            transform={`translate(${destination.x} ${destination.y})`}
+            className="map-landmark-icon"
+            aria-hidden="true"
+          >
+            {destination.id === "bulk-food" && (
+              <>
+                <path d="M-5 -5h10l-1 10h-8zM-3 -5l1-2h4l1 2" />
+                <circle cx="-2" cy="0" r=".65" />
+                <circle cx="1" cy="2" r=".65" />
+                <circle cx="3" cy="-1" r=".65" />
+              </>
+            )}
+            {destination.id === "toys" && (
+              <>
+                <path d="M-6 1h5v5h-5zM1-5h5v5H1zM1 2h5v4H1z" />
+                <circle cx="-3.5" cy="-3.5" r="1.5" />
+              </>
+            )}
+            {destination.id === "washroom" && (
+              <>
+                <circle cx="-3" cy="-5" r="1.3" />
+                <circle cx="3" cy="-5" r="1.3" />
+                <path d="M-3-3v4l-2 4m2-4 2 4m4-8v4l-2 4m2-4 2 4M0-3v6" />
+              </>
+            )}
+            {destination.id === "changing-room" && (
+              <path d="M0-6a1.4 1.4 0 1 0 1.4 1.4M1-4.6-5 0h10zM-4 2v3h8V2" />
+            )}
+          </g>
           {is3d && (
             <>
               <polygon

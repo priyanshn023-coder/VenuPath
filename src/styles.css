@@ -3994,6 +3994,8 @@
 .map-landmark:focus-visible, .map-service-point:focus-visible { outline: none; }
 .map-landmark:focus-visible .map-landmark-marker, .map-service-point:focus-visible .map-checkout { stroke: var(--primary); stroke-width: 2.5; }
 .map-landmark-marker { fill: #fff; stroke: #718a70; stroke-width: 1.5; transition: fill 150ms ease, stroke 150ms ease, transform 150ms ease; }
+.map-landmark-icon { fill: none; stroke: #47714f; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+
 .map-landmark-depth { fill: #a9bf9f; stroke: #fff; stroke-width: .7; }
 .map-landmark-depth-side { fill: #6e8d71; stroke: #fff; stroke-width: .7; }
 .map-landmark-cube { fill: #d6e8ce; stroke: #6e8d71; stroke-width: .7; }
