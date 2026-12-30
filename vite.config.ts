@@ -12,7 +12,7 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 export default defineConfig({
   vite: {
     server: {
-      allowedHosts: ["28ecp4r8mskn.vercel.run"],
+      allowedHosts: ["28ecp4r8mskn.vercel.run", "sb-541csf1m26e9.vercel.run"],
     },
   },
   nitro: {
