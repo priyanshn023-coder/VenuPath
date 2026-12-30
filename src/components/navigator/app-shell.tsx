@@ -13,7 +13,6 @@ import {
   ArrowUpRight,
   Menu,
   X,
-  Navigation,
   ShoppingBasket,
   LogOut,
 } from "lucide-react";
@@ -21,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { SmoothInput } from "@/components/ui/skiper-ui/skiper106";
 import { useNavigator } from "@/context/navigator-context";
 import { StoreDirectory } from "@/components/navigator/store-directory";
+import { BrandLogo } from "@/components/navigator/brand-logo";
 import { toast } from "sonner";
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { list, user, authUser, role, signOut, catalogStatus, catalogError, layout } =
@@ -41,16 +41,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <>
       {open && <div className="sidebar-scrim" onClick={() => setOpen(false)} />}
       <aside id="primary-sidebar" className={`app-sidebar ${open ? "open" : ""}`}>
-        <Link to="/" className="brand" onClick={() => setOpen(false)}>
-          <span className="brand-symbol">
-            <Navigation size={23} strokeWidth={2.4} />
-          </span>
-          <div>
-            <div className="brand-name">
-              DMart<span className="text-sidebar-active">.</span>
-            </div>
-            <div className="brand-sub">NAVIGATOR</div>
-          </div>
+        <Link
+          to="/"
+          className="brand"
+          aria-label="DMart Navigator home"
+          onClick={() => setOpen(false)}
+        >
+          <BrandLogo alt="" className="brand-logo" sizes="200px" />
         </Link>
         <div className="sidebar-caption sidebar-tip" tabIndex={0} aria-describedby="sidebar-tip">
           YOUR STORE COMPANION

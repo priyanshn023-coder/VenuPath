@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Eye, EyeOff, ArrowRight, Navigation, UserRound } from "lucide-react";
+import { Eye, EyeOff, ArrowRight, UserRound } from "lucide-react";
+import { BrandLogo } from "@/components/navigator/brand-logo";
 import { Button } from "@/components/ui/button";
 import { useNavigator } from "@/context/navigator-context";
 import { toast } from "sonner";
@@ -58,9 +59,7 @@ export function AuthView({ signup = false }: { signup?: boolean }) {
           }
         }}
       >
-        <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-lg bg-accent text-primary">
-          <Navigation size={25} />
-        </div>
+        <BrandLogo className="mb-6 h-11 w-auto" sizes="180px" />
         <h1 className="page-title mt-5">{signup ? "Create your account" : "Welcome back"}</h1>
         <p className="mb-7 mt-2 text-sm text-muted-foreground">
           {signup
