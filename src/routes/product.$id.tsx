@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ProductDetails } from "@/components/navigator/customer-views";
+import { ProductDetails } from "@/components/navigator/product-details-view";
 import { pageHead } from "@/lib/page-head";
 import { initialProducts } from "@/data/products";
 export const Route = createFileRoute("/product/$id")({

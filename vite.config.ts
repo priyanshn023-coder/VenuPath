@@ -12,11 +12,13 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 export default defineConfig({
   vite: {
     server: {
-      allowedHosts: ["28ecp4r8mskn.vercel.run"],
+      allowedHosts: ["28ecp4r8mskn.vercel.run", "sb-541csf1m26e9.vercel.run"],
     },
   },
   nitro: {
-    preset: "node-server",
+    // The Vercel preset emits the Build Output API directory (.vercel/output) that
+    // Vercel deploys; local dev/preview keeps the standalone node server.
+    preset: process.env.VERCEL ? "vercel" : "node-server",
   },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).

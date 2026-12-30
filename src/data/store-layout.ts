@@ -83,6 +83,21 @@ export const store = {
   height: 941,
 };
 
+export type StoreDirectoryEntry = Pick<StoreInfo, "id" | "name" | "address" | "hours">;
+
+export const storeDirectory: StoreDirectoryEntry[] = [
+  store,
+  { id: "demo-palasia", name: "DMart Palasia", address: "Palasia, Indore", hours: store.hours },
+  { id: "demo-rau", name: "DMart Rau", address: "Rau, Indore", hours: store.hours },
+  { id: "demo-nipania", name: "DMart Nipania", address: "Nipania, Indore", hours: store.hours },
+  {
+    id: "demo-bhawarkua",
+    name: "DMart Bhawarkua",
+    address: "Bhawarkua, Indore",
+    hours: store.hours,
+  },
+];
+
 /* ------------------------------------------------------------ product aisles */
 const sections = [
   "Fresh Produce",

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { SearchView } from "@/components/navigator/customer-views";
+import { SearchView } from "@/components/navigator/search-view";
 import { pageHead } from "@/lib/page-head";
 export const Route = createFileRoute("/search")({
   validateSearch: (search: Record<string, unknown>): { q?: string; c?: string } => ({

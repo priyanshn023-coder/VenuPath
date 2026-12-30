@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Dashboard } from "@/components/navigator/customer-views";
+import { OG_IMAGE } from "@/components/navigator/hero-banner-image";
 import { pageHead } from "@/lib/page-head";
-import banner from "@/assets/dmart-banner.png";
 export const Route = createFileRoute("/")({
   head: () => {
     const h = pageHead(
@@ -12,8 +12,8 @@ export const Route = createFileRoute("/")({
       ...h,
       meta: [
         ...h.meta,
-        { property: "og:image", content: banner },
-        { name: "twitter:image", content: banner },
+        { property: "og:image", content: OG_IMAGE },
+        { name: "twitter:image", content: OG_IMAGE },
       ],
     };
   },

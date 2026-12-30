@@ -1,4 +1,13 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { User } from "@supabase/supabase-js";
 import { toast } from "sonner";
 import { initialCategories, type Category } from "@/data/categories";
@@ -15,13 +24,15 @@ import {
   deleteCategory as persistCategoryDelete,
   fetchAccountSnapshot,
   fetchCatalogSnapshot,
+  type AccountSnapshot,
   fetchShoppingList,
   saveCategory as persistCategory,
   saveProduct as persistProduct,
   saveShoppingList,
   updateAccountProfile,
 } from "@/services/supabase-data";
-import { getSupabaseClient } from "@/lib/supabase";
+import { loadSupabaseClient } from "@/lib/supabase-client";
+import { clearCatalogCache, readCatalogCache, writeCatalogCache } from "@/services/catalog-cache";
 import type { UserRole } from "@/lib/database.types";
 
 type CatalogStatus = "loading" | "ready" | "preview" | "error";
@@ -102,6 +113,26 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
   const listRef = useRef<ListItem[]>([]);
   const listIdRef = useRef<string | null>(null);
   const listSaveQueue = useRef<Promise<void>>(Promise.resolve());
+  const accountRequestRef = useRef<{ userId: string; promise: Promise<AccountSnapshot> } | null>(
+    null,
+  );
+
+  // Keep the same User object for the same account so token refreshes do not re-trigger data loads.
+  const applyAuthUser = useCallback((next: User | null) => {
+    setAuthUser((current) => (current?.id === next?.id ? current : next));
+  }, []);
+
+  // Share one in-flight profile/role request between signIn and the account effect.
+  const loadAccount = useCallback((user: User) => {
+    const cached = accountRequestRef.current;
+    if (cached && cached.userId === user.id) return cached.promise;
+    const promise = fetchAccountSnapshot(user).catch((error: unknown) => {
+      if (accountRequestRef.current?.userId === user.id) accountRequestRef.current = null;
+      throw error;
+    });
+    accountRequestRef.current = { userId: user.id, promise };
+    return promise;
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -109,64 +140,75 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
     setList(listRef.current);
     localStorage.removeItem("dmart-demo-user");
 
-    let client;
-    try {
-      client = getSupabaseClient();
-    } catch (error) {
-      if (active) {
+    // Reuse a recent catalog snapshot for this tab instead of re-querying all seven tables.
+    const cachedCatalog = readCatalogCache();
+    if (cachedCatalog) {
+      setProducts(cachedCatalog.snapshot.products);
+      setCategories(cachedCatalog.snapshot.categories);
+      setLayout(cachedCatalog.snapshot.layout);
+      setCatalogStatus("ready");
+    }
+
+    let subscription: { unsubscribe: () => void } | null = null;
+
+    void loadSupabaseClient()
+      .then((client) => {
+        if (!active) return;
+
+        subscription = client.auth.onAuthStateChange((_event, session) => {
+          if (active) applyAuthUser(session?.user ?? null);
+        }).data.subscription;
+
+        if (!cachedCatalog?.fresh) {
+          void fetchCatalogSnapshot()
+            .then((snapshot) => {
+              if (!active) return;
+              setProducts(snapshot.products);
+              setCategories(snapshot.categories);
+              setLayout(snapshot.layout);
+              setCatalogStatus("ready");
+              setCatalogError(null);
+              writeCatalogCache(snapshot);
+            })
+            .catch((error: unknown) => {
+              if (!active) return;
+              if (!cachedCatalog) {
+                setProducts([]);
+                setCategories([]);
+                setCatalogStatus("error");
+              }
+              setCatalogError(errorMessage(error));
+            });
+        }
+
+        void client.auth
+          .getSession()
+          .then(({ data, error }) => {
+            if (error) throw error;
+            if (active) {
+              applyAuthUser(data.session?.user ?? null);
+              setAuthReady(true);
+            }
+          })
+          .catch((error: unknown) => {
+            if (!active) return;
+            setCatalogError(errorMessage(error));
+            setAuthReady(true);
+            toast.error(`Could not restore your Supabase session: ${errorMessage(error)}`);
+          });
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
         setCatalogStatus("preview");
         setCatalogError(errorMessage(error));
         setAuthReady(true);
-      }
-      return () => {
-        active = false;
-      };
-    }
-
-    const {
-      data: { subscription },
-    } = client.auth.onAuthStateChange((_event, session) => {
-      if (active) setAuthUser(session?.user ?? null);
-    });
-
-    void fetchCatalogSnapshot()
-      .then((snapshot) => {
-        if (!active) return;
-        setProducts(snapshot.products);
-        setCategories(snapshot.categories);
-        setLayout(snapshot.layout);
-        setCatalogStatus("ready");
-        setCatalogError(null);
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setProducts([]);
-        setCategories([]);
-        setCatalogStatus("error");
-        setCatalogError(errorMessage(error));
-      });
-
-    void client.auth
-      .getSession()
-      .then(({ data, error }) => {
-        if (error) throw error;
-        if (active) {
-          setAuthUser(data.session?.user ?? null);
-          setAuthReady(true);
-        }
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setCatalogError(errorMessage(error));
-        setAuthReady(true);
-        toast.error(`Could not restore your Supabase session: ${errorMessage(error)}`);
       });
 
     return () => {
       active = false;
-      subscription.unsubscribe();
+      subscription?.unsubscribe();
     };
-  }, []);
+  }, [applyAuthUser]);
 
   useEffect(() => {
     if (!authReady) return;
@@ -184,7 +226,7 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
     }
 
     setAccountLoading(true);
-    void Promise.all([fetchAccountSnapshot(authUser), fetchShoppingList(authUser.id)])
+    void Promise.all([loadAccount(authUser), fetchShoppingList(authUser.id)])
       .then(async ([account, accountList]) => {
         const guestList = readGuestList();
         const mergedList = mergeShoppingLists(accountList.items, guestList);
@@ -213,7 +255,7 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [authReady, authUser]);
+  }, [authReady, authUser, loadAccount]);
 
   useEffect(() => {
     if (!authReady || authUser) return;
@@ -225,99 +267,109 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
     }
   }, [authReady, authUser, list]);
 
-  const queueListSave = (successMessage?: string) => {
-    if (!authUser) return;
-    const ownerId = authUser.id;
-    listSaveQueue.current = listSaveQueue.current
-      .catch(() => undefined)
-      .then(async () => {
-        if (!listIdRef.current) {
-          const accountList = await fetchShoppingList(ownerId);
-          listIdRef.current = accountList.listId;
-        }
-        const listId = listIdRef.current;
-        if (!listId) throw new Error("Your shopping list is not ready yet.");
-        await saveShoppingList(listId, listRef.current);
-        if (successMessage) toast.success(successMessage);
-      })
-      .catch((error: unknown) => {
-        toast.error(`Could not save your shopping list: ${errorMessage(error)}`);
-      });
-  };
-
-  const updateList = (next: ListItem[], successMessage?: string) => {
-    if (authUser && (accountLoading || !listIdRef.current)) {
-      toast.info("Your account shopping list is still loading.");
-      return;
-    }
-
-    listRef.current = next;
-    setList(next);
-    if (authUser) {
-      queueListSave(successMessage);
-    } else if (successMessage) {
-      toast.success(successMessage);
-    }
-  };
-
-  const requireAdmin = () => {
-    if (role !== "admin") throw new Error("Administrator access is required for this action.");
-  };
-
-  const value: NavigatorState = {
-    products,
-    categories,
-    list,
-    user,
-    authUser,
-    role,
-    authReady,
-    accountLoading,
-    catalogStatus,
-    catalogError,
-    layout,
-    signUp: async (email, password, displayName) => {
-      const { data, error } = await getSupabaseClient().auth.signUp({
-        email,
-        password,
-        options: { data: { display_name: displayName } },
-      });
-      if (error) throw error;
-      return !data.session;
+  const queueListSave = useCallback(
+    (successMessage?: string) => {
+      if (!authUser) return;
+      const ownerId = authUser.id;
+      listSaveQueue.current = listSaveQueue.current
+        .catch(() => undefined)
+        .then(async () => {
+          if (!listIdRef.current) {
+            const accountList = await fetchShoppingList(ownerId);
+            listIdRef.current = accountList.listId;
+          }
+          const listId = listIdRef.current;
+          if (!listId) throw new Error("Your shopping list is not ready yet.");
+          await saveShoppingList(listId, listRef.current);
+          if (successMessage) toast.success(successMessage);
+        })
+        .catch((error: unknown) => {
+          toast.error(`Could not save your shopping list: ${errorMessage(error)}`);
+        });
     },
-    signIn: async (email, password) => {
-      const { data, error } = await getSupabaseClient().auth.signInWithPassword({
+    [authUser],
+  );
+
+  const updateList = useCallback(
+    (next: ListItem[], successMessage?: string) => {
+      if (authUser && (accountLoading || !listIdRef.current)) {
+        toast.info("Your account shopping list is still loading.");
+        return;
+      }
+
+      listRef.current = next;
+      setList(next);
+      if (authUser) {
+        queueListSave(successMessage);
+      } else if (successMessage) {
+        toast.success(successMessage);
+      }
+    },
+    [accountLoading, authUser, queueListSave],
+  );
+
+  const requireAdmin = useCallback(() => {
+    if (role !== "admin") throw new Error("Administrator access is required for this action.");
+  }, [role]);
+
+  const signUp = useCallback(async (email: string, password: string, displayName: string) => {
+    const client = await loadSupabaseClient();
+    const { data, error } = await client.auth.signUp({
+      email,
+      password,
+      options: { data: { display_name: displayName } },
+    });
+    if (error) throw error;
+    return !data.session;
+  }, []);
+
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      const client = await loadSupabaseClient();
+      const { data, error } = await client.auth.signInWithPassword({
         email,
         password,
       });
       if (error) throw error;
       if (!data.user) throw new Error("Supabase did not return a signed-in user.");
 
-      setAuthUser(data.user);
-      const account = await fetchAccountSnapshot(data.user);
+      applyAuthUser(data.user);
+      const account = await loadAccount(data.user);
       setUser(account.displayName);
       setRole(account.role);
       return account.role;
     },
-    signOut: async () => {
-      await listSaveQueue.current;
-      const { error } = await getSupabaseClient().auth.signOut();
-      if (error) throw error;
-    },
-    resetPassword: async (email) => {
-      const { error } = await getSupabaseClient().auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/login`,
-      });
-      if (error) throw error;
-    },
-    updateProfile: async (displayName) => {
+    [applyAuthUser, loadAccount],
+  );
+
+  const signOut = useCallback(async () => {
+    await listSaveQueue.current;
+    const client = await loadSupabaseClient();
+    const { error } = await client.auth.signOut();
+    if (error) throw error;
+  }, []);
+
+  const resetPassword = useCallback(async (email: string) => {
+    const client = await loadSupabaseClient();
+    const { error } = await client.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/login`,
+    });
+    if (error) throw error;
+  }, []);
+
+  const updateProfile = useCallback(
+    async (displayName: string) => {
       if (!authUser) throw new Error("Sign in before updating your profile.");
       const normalizedName = displayName.trim();
       if (!normalizedName) throw new Error("Enter a display name.");
       await updateAccountProfile(authUser.id, normalizedName);
       setUser(normalizedName);
     },
-    addToList: (id) => {
+    [authUser],
+  );
+
+  const addToList = useCallback(
+    (id: string) => {
       if (authUser && accountLoading) {
         toast.info("Your account shopping list is still loading.");
         return;
@@ -327,20 +379,36 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
         updateList(next, "Added to your shopping list");
       }
     },
-    removeFromList: (id) => {
+    [accountLoading, authUser, updateList],
+  );
+
+  const removeFromList = useCallback(
+    (id: string) => {
       updateList(listRef.current.filter((item) => item.productId !== id));
     },
-    setQuantity: (id, quantity) => {
+    [updateList],
+  );
+
+  const setQuantity = useCallback(
+    (id: string, quantity: number) => {
       updateList(updateQuantity(listRef.current, id, quantity));
     },
-    toggleCompleted: (id) => {
+    [updateList],
+  );
+
+  const toggleCompleted = useCallback(
+    (id: string) => {
       updateList(
         listRef.current.map((item) =>
           item.productId === id ? { ...item, completed: !item.completed } : item,
         ),
       );
     },
-    saveProduct: async (product) => {
+    [updateList],
+  );
+
+  const saveProduct = useCallback(
+    async (product: Product) => {
       try {
         requireAdmin();
         const normalizedProduct = {
@@ -348,6 +416,7 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
           coordinates: getLocation(product.aisle, product.shelf, layout.shelves),
         };
         await persistProduct(normalizedProduct);
+        clearCatalogCache();
         setProducts((current) => {
           const existing = current.some((item) => item.id === product.id);
           return existing
@@ -360,10 +429,15 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    deleteProduct: async (id) => {
+    [layout.shelves, requireAdmin],
+  );
+
+  const deleteProduct = useCallback(
+    async (id: string) => {
       try {
         requireAdmin();
         await archiveProduct(id);
+        clearCatalogCache();
         setProducts((current) =>
           current.map((product) => (product.id === id ? { ...product, isActive: false } : product)),
         );
@@ -373,10 +447,15 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    saveCategory: async (category) => {
+    [requireAdmin],
+  );
+
+  const saveCategory = useCallback(
+    async (category: Category) => {
       try {
         requireAdmin();
         await persistCategory(category);
+        clearCatalogCache();
         setCategories((current) => {
           const existing = current.some((item) => item.id === category.id);
           return existing
@@ -389,13 +468,18 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    deleteCategory: async (id) => {
+    [requireAdmin],
+  );
+
+  const deleteCategory = useCallback(
+    async (id: string) => {
       try {
         requireAdmin();
         if (products.some((product) => product.category === id)) {
           throw new Error("Reassign products before deleting this category.");
         }
         await persistCategoryDelete(id);
+        clearCatalogCache();
         setCategories((current) => current.filter((category) => category.id !== id));
         return true;
       } catch (error) {
@@ -403,7 +487,63 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-  };
+    [products, requireAdmin],
+  );
+
+  const value = useMemo<NavigatorState>(
+    () => ({
+      products,
+      categories,
+      list,
+      user,
+      authUser,
+      role,
+      authReady,
+      accountLoading,
+      catalogStatus,
+      catalogError,
+      layout,
+      signUp,
+      signIn,
+      signOut,
+      resetPassword,
+      updateProfile,
+      addToList,
+      removeFromList,
+      setQuantity,
+      toggleCompleted,
+      saveProduct,
+      deleteProduct,
+      saveCategory,
+      deleteCategory,
+    }),
+    [
+      products,
+      categories,
+      list,
+      user,
+      authUser,
+      role,
+      authReady,
+      accountLoading,
+      catalogStatus,
+      catalogError,
+      layout,
+      signUp,
+      signIn,
+      signOut,
+      resetPassword,
+      updateProfile,
+      addToList,
+      removeFromList,
+      setQuantity,
+      toggleCompleted,
+      saveProduct,
+      deleteProduct,
+      saveCategory,
+      deleteCategory,
+    ],
+  );
 
   return <NavigatorContext.Provider value={value}>{children}</NavigatorContext.Provider>;
 }

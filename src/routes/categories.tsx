@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CategoriesView } from "@/components/navigator/customer-views";
+import { CategoriesView } from "@/components/navigator/categories-view";
 import { pageHead } from "@/lib/page-head";
 export const Route = createFileRoute("/categories")({
   head: () =>

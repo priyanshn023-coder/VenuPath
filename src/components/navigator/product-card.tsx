@@ -19,7 +19,14 @@ export function ProductCard({ product }: { product: Product }) {
         {added ? <Check /> : <Plus />}
       </Button>
       <Link to="/product/$id" params={{ id: product.id }} className="product-image">
-        <img src={product.image} alt={product.name} loading="lazy" />
+        <img
+          src={product.image}
+          alt={product.name}
+          width={381}
+          height={381}
+          loading="lazy"
+          decoding="async"
+        />
       </Link>
       <div className="product-info">
         <p className="product-category">
