@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Search,
@@ -26,53 +26,76 @@ export function Dashboard() {
   const [selectedShelf, setSelectedShelf] = useState<{ aisle: number; shelf: number } | null>(null);
   const [selectedAisle, setSelectedAisle] = useState<number | null>(null);
   const navigate = useNavigate();
-  const featuredProduct = products.find(
-    (product) => product.id === selectedProductId && product.isActive,
+  const featuredProduct = useMemo(
+    () => products.find((product) => product.id === selectedProductId && product.isActive),
+    [products, selectedProductId],
   );
-  const shownProducts =
-    featuredProduct &&
-    (!selectedShelf ||
-      (featuredProduct.aisle === selectedShelf.aisle &&
-        featuredProduct.shelf === selectedShelf.shelf))
-      ? [featuredProduct]
-      : [];
-  const activeShelf =
-    selectedShelf ??
-    (featuredProduct ? { aisle: featuredProduct.aisle, shelf: featuredProduct.shelf } : null);
-  const shelfProducts = activeShelf
-    ? products.filter(
-        (product) =>
-          product.isActive &&
-          product.aisle === activeShelf.aisle &&
-          product.shelf === activeShelf.shelf,
-      )
-    : [];
-  const suggestions = query ? searchProducts(products, query).slice(0, 5) : [];
+  const shownProducts = useMemo(
+    () =>
+      featuredProduct &&
+      (!selectedShelf ||
+        (featuredProduct.aisle === selectedShelf.aisle &&
+          featuredProduct.shelf === selectedShelf.shelf))
+        ? [featuredProduct]
+        : [],
+    [featuredProduct, selectedShelf],
+  );
+  const activeShelf = useMemo(
+    () =>
+      selectedShelf ??
+      (featuredProduct ? { aisle: featuredProduct.aisle, shelf: featuredProduct.shelf } : null),
+    [featuredProduct, selectedShelf],
+  );
+  const shelfProducts = useMemo(
+    () =>
+      activeShelf
+        ? products.filter(
+            (product) =>
+              product.isActive &&
+              product.aisle === activeShelf.aisle &&
+              product.shelf === activeShelf.shelf,
+          )
+        : [],
+    [activeShelf, products],
+  );
+  const suggestions = useMemo(
+    () => (query ? searchProducts(products, query).slice(0, 5) : []),
+    [products, query],
+  );
 
-  const chooseProduct = (id: string) => {
-    const product = products.find((item) => item.id === id && item.isActive);
-    if (!product) return;
-    setSelectedProductId(product.id);
-    setSelectedShelf({ aisle: product.aisle, shelf: product.shelf });
-    setSelectedAisle(product.aisle);
-    setQuery("");
-  };
+  const chooseProduct = useCallback(
+    (id: string) => {
+      const product = products.find((item) => item.id === id && item.isActive);
+      if (!product) return;
+      setSelectedProductId(product.id);
+      setSelectedShelf({ aisle: product.aisle, shelf: product.shelf });
+      setSelectedAisle(product.aisle);
+      setQuery("");
+    },
+    [products],
+  );
 
-  const chooseShelf = (aisle: number, shelf: number) => {
-    const product = products.find(
-      (item) => item.isActive && item.aisle === aisle && item.shelf === shelf,
-    );
-    setSelectedProductId(product?.id ?? "");
-    setSelectedShelf({ aisle, shelf });
-    setSelectedAisle(aisle);
-  };
+  const chooseShelf = useCallback(
+    (aisle: number, shelf: number) => {
+      const product = products.find(
+        (item) => item.isActive && item.aisle === aisle && item.shelf === shelf,
+      );
+      setSelectedProductId(product?.id ?? "");
+      setSelectedShelf({ aisle, shelf });
+      setSelectedAisle(aisle);
+    },
+    [products],
+  );
 
-  const chooseAisle = (aisle: number) => {
-    const product = products.find((item) => item.isActive && item.aisle === aisle);
-    setSelectedProductId(product?.id ?? "");
-    setSelectedShelf(product ? { aisle, shelf: product.shelf } : null);
-    setSelectedAisle(aisle);
-  };
+  const chooseAisle = useCallback(
+    (aisle: number) => {
+      const product = products.find((item) => item.isActive && item.aisle === aisle);
+      setSelectedProductId(product?.id ?? "");
+      setSelectedShelf(product ? { aisle, shelf: product.shelf } : null);
+      setSelectedAisle(aisle);
+    },
+    [products],
+  );
 
   return (
     <>

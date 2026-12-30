@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { memo, useMemo, useRef } from "react";
 import {
   aisles,
   shelves,
@@ -62,6 +62,14 @@ const CSS = `
 const pad = (n: number) => String(n).padStart(2, "0");
 const cx = (r: Rect) => r.x + r.width / 2;
 const cy = (r: Rect) => r.y + r.height / 2;
+
+// Shelf bays never change, so group them once instead of filtering all shelves for every aisle render.
+const baysByAisle = new Map<number, (typeof shelves)[number][]>();
+for (const shelf of shelves) {
+  const bays = baysByAisle.get(shelf.aisle);
+  if (bays) bays.push(shelf);
+  else baysByAisle.set(shelf.aisle, [shelf]);
+}
 
 /* ------------------------------------------------------------------- icons
    Small line icons drawn in a 24 x 24 box, placed with <Icon x y size>. */
@@ -180,7 +188,7 @@ const Arrow = ({ x, y, size = 9 }: { x: number; y: number; size?: number }) => (
 );
 
 /* ---------------------------------------------------------------- aisles */
-function AisleShape({
+const AisleShape = memo(function AisleShape({
   a,
   selected,
   mini,
@@ -194,7 +202,7 @@ function AisleShape({
   onAisle?: (aisle: number) => void;
 }) {
   const vertical = a.orientation === "vertical";
-  const bays = shelves.filter((s) => s.aisle === a.id);
+  const bays = baysByAisle.get(a.id) ?? [];
   const active = bays.some((s) => selected.has(s.shelf));
   const press = (shelf: number) => (e: React.KeyboardEvent) => {
     if (e.key === "Enter" || e.key === " ") {
@@ -303,7 +311,7 @@ function AisleShape({
       >{`AISLE ${pad(a.id)}`}</text>
     </g>
   );
-}
+});
 
 /* ------------------------------------------------------- other floor blocks */
 function Tile({
@@ -515,52 +523,12 @@ function DoorTile({ d, entry }: { d: (typeof entries)[number]; entry?: boolean }
   );
 }
 
-/* --------------------------------------------------------------- floor plan */
-export function Floorplan({
-  products,
-  onShelf,
-  onAisle,
-  selectedShelf,
-  selectedAisle,
-  mini = false,
-  showWalkways = false,
-}: {
-  products: Product[];
-  onShelf?: (aisle: number, shelf: number) => void;
-  onAisle?: (aisle: number) => void;
-  selectedShelf?: { aisle: number; shelf: number } | null;
-  selectedAisle?: number | null;
-  mini?: boolean;
-  showWalkways?: boolean;
-}) {
-  const points = products.length ? routePoints(products) : [];
-  const walkways = useMemo(() => (showWalkways ? walkwaySegments() : []), [showWalkways]);
-  const selectedByAisle = useMemo(() => {
-    const m = new Map<number, Set<number>>();
-    for (const p of products) m.set(p.aisle, (m.get(p.aisle) ?? new Set<number>()).add(p.shelf));
-    if (selectedShelf) {
-      m.set(
-        selectedShelf.aisle,
-        (m.get(selectedShelf.aisle) ?? new Set<number>()).add(selectedShelf.shelf),
-      );
-    }
-    if (selectedAisle) {
-      m.set(
-        selectedAisle,
-        new Set(shelves.filter((s) => s.aisle === selectedAisle).map((s) => s.shelf)),
-      );
-    }
-    return m;
-  }, [products, selectedAisle, selectedShelf]);
-  const none = useMemo(() => new Set<number>(), []);
-
+/* ------------------------------------------------------------ static layers
+   These layers never depend on product selection, so they render once per mount
+   instead of rebuilding hundreds of SVG nodes on every state update. */
+const FloorplanShell = memo(function FloorplanShell() {
   return (
-    <svg
-      className="store-svg"
-      viewBox={`0 0 ${store.width} ${store.height}`}
-      role="img"
-      aria-label="Interactive DMart Vijay Nagar floor plan with 28 aisles, bulk food, other items, checkout counters and product locations"
-    >
+    <>
       <style>{CSS}</style>
       <defs>
         <pattern id="dm-grid" width="36" height="36" patternUnits="userSpaceOnUse">
@@ -616,21 +584,30 @@ export function Floorplan({
         rx={26}
         fill={C.floor}
       />
+    </>
+  );
+});
 
-      {showWalkways && (
-        <g
-          pointerEvents="none"
-          stroke={C.aisleLine}
-          strokeOpacity={0.16}
-          strokeWidth={14}
-          strokeLinecap="round"
-        >
-          {walkways.map((w, i) => (
-            <line key={i} x1={w.x1} y1={w.y1} x2={w.x2} y2={w.y2} />
-          ))}
-        </g>
-      )}
+const WalkwaysLayer = memo(function WalkwaysLayer() {
+  const walkways = useMemo(() => walkwaySegments(), []);
+  return (
+    <g
+      pointerEvents="none"
+      stroke={C.aisleLine}
+      strokeOpacity={0.16}
+      strokeWidth={14}
+      strokeLinecap="round"
+    >
+      {walkways.map((w, i) => (
+        <line key={i} x1={w.x1} y1={w.y1} x2={w.x2} y2={w.y2} />
+      ))}
+    </g>
+  );
+});
 
+const FloorplanSections = memo(function FloorplanSections() {
+  return (
+    <>
       {sideAisles.map((s) => (
         <SideAisle key={s.id} s={s} />
       ))}
@@ -653,34 +630,119 @@ export function Floorplan({
       {amenities.map((f) =>
         f.kind === "washroom" ? <Washroom key={f.id} f={f} /> : <ChangingRoom key={f.id} f={f} />,
       )}
-      {aisles.map((a) => (
-        <AisleShape
-          key={a.id}
-          a={a}
-          selected={selectedByAisle.get(a.id) ?? none}
-          mini={mini}
-          {...(onShelf ? { onShelf } : {})}
-          {...(onAisle ? { onAisle } : {})}
-        />
-      ))}
+    </>
+  );
+});
+
+const FloorplanFixtures = memo(function FloorplanFixtures() {
+  return (
+    <>
       {counters.map((c) => (
         <CounterBlock key={c.id} c={c} />
       ))}
       {exits.map((d) => (
         <DoorTile key={d.id} d={d} />
       ))}
+    </>
+  );
+});
+
+/* ------------------------------------------------------------- selection sets
+   Reuse the same Set instance for each aisle while its contents are unchanged, so a
+   memoised aisle group only re-renders for the shelf selection that actually changed. */
+function useAisleSelections(
+  products: Product[],
+  selectedShelf: { aisle: number; shelf: number } | null | undefined,
+  selectedAisle: number | null | undefined,
+) {
+  const cacheRef = useRef(new Map<number, { signature: string; set: Set<number> }>());
+  return useMemo(() => {
+    const lists = new Map<number, number[]>();
+    const add = (aisle: number, shelf: number) => {
+      const list = lists.get(aisle);
+      if (list) list.push(shelf);
+      else lists.set(aisle, [shelf]);
+    };
+    for (const p of products) add(p.aisle, p.shelf);
+    if (selectedShelf) add(selectedShelf.aisle, selectedShelf.shelf);
+    if (selectedAisle) {
+      for (const shelf of shelves) {
+        if (shelf.aisle === selectedAisle) add(selectedAisle, shelf.shelf);
+      }
+    }
+
+    const cache = cacheRef.current;
+    const next = new Map<number, Set<number>>();
+    for (const [aisle, list] of lists) {
+      const signature = [...new Set(list)].sort((a, b) => a - b).join(",");
+      const cached = cache.get(aisle);
+      if (cached && cached.signature === signature) {
+        next.set(aisle, cached.set);
+      } else {
+        const set = new Set(list);
+        cache.set(aisle, { signature, set });
+        next.set(aisle, set);
+      }
+    }
+    return next;
+  }, [products, selectedAisle, selectedShelf]);
+}
+
+const NO_SHELVES = new Set<number>();
+
+/* --------------------------------------------------------------- floor plan */
+export const Floorplan = memo(function Floorplan({
+  products,
+  onShelf,
+  onAisle,
+  selectedShelf,
+  selectedAisle,
+  mini = false,
+  showWalkways = false,
+}: {
+  products: Product[];
+  onShelf?: (aisle: number, shelf: number) => void;
+  onAisle?: (aisle: number) => void;
+  selectedShelf?: { aisle: number; shelf: number } | null;
+  selectedAisle?: number | null;
+  mini?: boolean;
+  showWalkways?: boolean;
+}) {
+  const points = useMemo(() => (products.length ? routePoints(products) : []), [products]);
+  const routePath = useMemo(
+    () =>
+      points.length > 1 ? points.map((p, i) => `${i ? "L" : "M"}${p.x},${p.y}`).join(" ") : "",
+    [points],
+  );
+  const selectedByAisle = useAisleSelections(products, selectedShelf, selectedAisle);
+
+  return (
+    <svg
+      className="store-svg"
+      viewBox={`0 0 ${store.width} ${store.height}`}
+      role="img"
+      aria-label="Interactive DMart Vijay Nagar floor plan with 28 aisles, bulk food, other items, checkout counters and product locations"
+    >
+      <FloorplanShell />
+      {showWalkways && <WalkwaysLayer />}
+      <FloorplanSections />
+      {aisles.map((a) => (
+        <AisleShape
+          key={a.id}
+          a={a}
+          selected={selectedByAisle.get(a.id) ?? NO_SHELVES}
+          mini={mini}
+          {...(onShelf ? { onShelf } : {})}
+          {...(onAisle ? { onAisle } : {})}
+        />
+      ))}
+      <FloorplanFixtures />
 
       {/* walking route */}
-      {points.length > 1 && (
+      {routePath && (
         <>
-          <path
-            d={points.map((p, i) => `${i ? "L" : "M"}${p.x},${p.y}`).join(" ")}
-            className="dm-route-casing"
-          />
-          <path
-            d={points.map((p, i) => `${i ? "L" : "M"}${p.x},${p.y}`).join(" ")}
-            className="dm-route"
-          />
+          <path d={routePath} className="dm-route-casing" />
+          <path d={routePath} className="dm-route" />
         </>
       )}
 
@@ -718,4 +780,4 @@ export function Floorplan({
       })}
     </svg>
   );
-}
+});

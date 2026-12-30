@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { ReactZoomPanPinchRef } from "react-zoom-pan-pinch";
 import { Plus, Minus, RotateCcw, Expand, Navigation, Footprints } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,9 +8,37 @@ import { C, Floorplan } from "./store-map-floorplan";
 
 type ZoomModule = typeof import("react-zoom-pan-pinch");
 
+const LEGEND: [string, string][] = [
+  [C.aisle, "Aisles 01–28"],
+  [C.pink, "Bulk food & toys"],
+  [C.yellow, "Other items"],
+  [C.blue, "Washroom & changing"],
+  [C.pinkDark, "Billing counters"],
+  ["var(--primary, #16a34a)", "Selected shelf"],
+  ["#f59e0b", "Entrance"],
+];
+
+const WHEEL_CONFIG = { step: 0.04 };
+const NO_PRODUCTS: Product[] = [];
+
+// Static map previews are large SVG trees; mount them once the first paint is done so
+// essential page content (search, title, navigation) renders without waiting for them.
+function useDeferredMount() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(() => setReady(true), { timeout: 1200 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(() => setReady(true), 120);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return ready;
+}
+
 /* --------------------------------------------------------------- map widget */
-export function StoreMap({
-  products = [],
+export const StoreMap = memo(function StoreMap({
+  products = NO_PRODUCTS,
   mini = false,
   onShelf,
   onAisle,
@@ -27,6 +55,7 @@ export function StoreMap({
   const transform = useRef<ReactZoomPanPinchRef>(null);
   const [zoom, setZoom] = useState<ZoomModule | null>(null);
   const [showWalkways, setShowWalkways] = useState(false);
+  const miniReady = useDeferredMount();
 
   // Pinch-zoom is only needed once the map is on screen, so load it after hydration.
   useEffect(() => {
@@ -55,17 +84,19 @@ export function StoreMap({
       const scale = 1.8;
       const left = (width - store.width * fit) / 2;
       const top = (height - store.height * fit) / 2;
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       transform.current?.setTransform(
         width / 2 - (left + location.x * fit) * scale,
         height / 2 - (top + location.y * fit) * scale,
         scale,
-        400,
+        reduceMotion ? 0 : 400,
       );
     }, 150);
     return () => clearTimeout(timer);
   }, [products, mini, zoom]);
 
   if (mini) {
+    if (!miniReady) return <div className="map-mini-placeholder" aria-hidden="true" />;
     return (
       <Floorplan
         products={products}
@@ -78,15 +109,6 @@ export function StoreMap({
     );
   }
 
-  const legend: [string, string][] = [
-    [C.aisle, "Aisles 01–28"],
-    [C.pink, "Bulk food & toys"],
-    [C.yellow, "Other items"],
-    [C.blue, "Washroom & changing"],
-    [C.pinkDark, "Billing counters"],
-    ["var(--primary, #16a34a)", "Selected shelf"],
-    ["#f59e0b", "Entrance"],
-  ];
   const floorplan = (
     <Floorplan
       products={products}
@@ -119,7 +141,7 @@ export function StoreMap({
             minScale={0.7}
             maxScale={4}
             centerOnInit
-            wheel={{ step: 0.04 }}
+            wheel={WHEEL_CONFIG}
           >
             <ZoomComponent>{floorplan}</ZoomComponent>
           </ZoomWrapper>
@@ -180,7 +202,7 @@ export function StoreMap({
         </div>
       </div>
       <div className="map-legend">
-        {legend.map(([color, label]) => (
+        {LEGEND.map(([color, label]) => (
           <span key={label}>
             <i style={{ background: color }} />
             {label}
@@ -200,4 +222,4 @@ export function StoreMap({
       </div>
     </div>
   );
-}
+});

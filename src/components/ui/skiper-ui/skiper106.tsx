@@ -1,7 +1,7 @@
 "use client";
 
 // Skiper UI Skiper106, adapted with attribution: https://skiper-ui.com/v1/skiper106
-import { type ComponentPropsWithoutRef, useEffect, useRef, useState } from "react";
+import { type ComponentPropsWithoutRef, useCallback, useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -13,6 +13,11 @@ type SmoothInputType = "text" | "password";
 
 type SmoothInputProps = Omit<InputFieldProps, "type"> & {
   type?: SmoothInputType;
+};
+
+type InputMetrics = {
+  paddingLeft: number;
+  paddingRight: number;
 };
 
 const Input = ({ className, wrapperClassName, ...props }: InputFieldProps) => {
@@ -46,24 +51,28 @@ const SmoothInput = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const measureRef = useRef<HTMLSpanElement>(null);
   const caretRef = useRef<HTMLDivElement>(null);
+  const metricsRef = useRef<InputMetrics | null>(null);
+  const frameRef = useRef<number | null>(null);
+  const pendingTargetRef = useRef<HTMLInputElement | null>(null);
+  const selectionCleanupRef = useRef<(() => void) | null>(null);
 
   const isControlled = value !== undefined;
-
-  const setCaretX = (x: number) => {
-    if (caretRef.current) caretRef.current.style.transform = `translateX(${x}px)`;
-  };
-
-  const setCaretOpacity = (opacity: number) => {
-    if (caretRef.current) caretRef.current.style.opacity = String(opacity);
-  };
-
   const inputValue = isControlled ? String(value) : internalValue;
   const activeType = type;
 
-  const syncMeasureSpan = () => {
+  const moveCaret = (x: number, opacity: number) => {
+    const caret = caretRef.current;
+    if (!caret) return;
+    caret.style.transform = `translateX(${x}px)`;
+    caret.style.opacity = String(opacity);
+  };
+
+  // Font and padding metrics only change on focus, font load, or resize, so read them
+  // once there instead of calling getComputedStyle several times per keystroke.
+  const readMetrics = (): InputMetrics | null => {
     const input = inputRef.current;
     const measureSpan = measureRef.current;
-    if (!input || !measureSpan) return;
+    if (!input || !measureSpan) return null;
 
     const styles = window.getComputedStyle(input);
     const isPassword = input.type === "password";
@@ -81,25 +90,33 @@ const SmoothInput = ({
     measureSpan.style.letterSpacing = styles.letterSpacing;
     measureSpan.style.fontFeatureSettings = styles.fontFeatureSettings;
     measureSpan.style.fontVariationSettings = styles.fontVariationSettings;
+
+    const metrics: InputMetrics = {
+      paddingLeft: parseFloat(styles.paddingLeft) || 0,
+      paddingRight: parseFloat(styles.paddingRight) || 0,
+    };
+    metricsRef.current = metrics;
+    return metrics;
   };
 
-  const measurePrefixWidth = (text: string) => {
-    const input = inputRef.current;
+  const getMetrics = () => metricsRef.current ?? readMetrics();
+
+  const measurePrefixWidth = (text: string, metrics: InputMetrics) => {
     const measureSpan = measureRef.current;
-    if (!input || !measureSpan) return null;
+    if (!measureSpan) return null;
 
-    syncMeasureSpan();
     measureSpan.textContent = text;
-
-    const paddingLeft = parseFloat(window.getComputedStyle(input).paddingLeft) || 0;
-
-    return text.length > 0 ? measureSpan.offsetWidth + paddingLeft : paddingLeft - 1;
+    return text.length > 0
+      ? measureSpan.offsetWidth + metrics.paddingLeft
+      : metrics.paddingLeft - 1;
   };
 
-  const scrollCaretIntoView = (target: HTMLInputElement, absoluteWidth: number) => {
-    const styles = window.getComputedStyle(target);
-    const paddingLeft = parseFloat(styles.paddingLeft) || 0;
-    const paddingRight = parseFloat(styles.paddingRight) || 0;
+  const scrollCaretIntoView = (
+    target: HTMLInputElement,
+    absoluteWidth: number,
+    metrics: InputMetrics,
+  ) => {
+    const { paddingLeft, paddingRight } = metrics;
     const maxScroll = Math.max(0, target.scrollWidth - target.clientWidth);
     const visibleRight = target.scrollLeft + target.clientWidth - paddingRight;
     const visibleLeft = target.scrollLeft + paddingLeft;
@@ -114,106 +131,108 @@ const SmoothInput = ({
     }
   };
 
-  const getCaretIndex = (target: HTMLInputElement) => {
-    const selectionStart = target.selectionStart ?? 0;
-    const selectionEnd = target.selectionEnd ?? 0;
-
-    if (selectionStart === selectionEnd) {
-      return selectionStart;
-    }
-
-    return target.selectionDirection === "backward" ? selectionStart : selectionEnd;
-  };
-
   const updateCaretFromInput = (target: HTMLInputElement) => {
+    const metrics = getMetrics();
+    if (!metrics) return;
+
     const selectionStart = target.selectionStart ?? 0;
     const selectionEnd = target.selectionEnd ?? 0;
     const hasSelection = selectionStart !== selectionEnd;
-    const caretIndex = getCaretIndex(target);
+    const caretIndex =
+      selectionStart === selectionEnd
+        ? selectionStart
+        : target.selectionDirection === "backward"
+          ? selectionStart
+          : selectionEnd;
     const isPassword = target.type === "password";
     const textBeforeCaret = isPassword
       ? PASSWORD_CHAR.repeat(caretIndex)
       : target.value.slice(0, caretIndex);
 
-    const absoluteWidth = measurePrefixWidth(textBeforeCaret);
+    const absoluteWidth = measurePrefixWidth(textBeforeCaret, metrics);
     if (absoluteWidth === null) return;
 
-    scrollCaretIntoView(target, absoluteWidth);
+    scrollCaretIntoView(target, absoluteWidth, metrics);
 
-    const styles = window.getComputedStyle(target);
-    const paddingLeft = parseFloat(styles.paddingLeft) || 0;
-    const paddingRight = parseFloat(styles.paddingRight) || 0;
     const caretPosition = absoluteWidth - target.scrollLeft;
-    const minX = paddingLeft - 1;
-    const maxX = target.clientWidth - paddingRight;
+    const minX = metrics.paddingLeft - 1;
+    const maxX = target.clientWidth - metrics.paddingRight;
     const isCaretVisible = caretPosition >= minX && caretPosition <= maxX + 1;
 
-    setCaretX(Math.min(caretPosition, maxX));
-
-    if (!isCaretVisible || hasSelection) {
-      setCaretOpacity(0);
-      return;
-    }
-
-    setCaretOpacity(1);
+    moveCaret(Math.min(caretPosition, maxX), !isCaretVisible || hasSelection ? 0 : 1);
   };
 
   const updateCaretRef = useRef(updateCaretFromInput);
   updateCaretRef.current = updateCaretFromInput;
 
-  useEffect(() => {
-    const input = inputRef.current;
-    if (input && document.activeElement === input) {
-      updateCaretRef.current(input);
-    }
-  }, [inputValue]);
+  // Coalesce typing, selection, scroll and resize requests into a single update per frame.
+  const scheduleCaretUpdate = useCallback((target: HTMLInputElement) => {
+    pendingTargetRef.current = target;
+    if (frameRef.current !== null) return;
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = null;
+      const pending = pendingTargetRef.current;
+      pendingTargetRef.current = null;
+      if (pending && document.activeElement === pending) updateCaretRef.current(pending);
+    });
+  }, []);
 
-  useEffect(() => {
-    const input = inputRef.current;
-    if (input && document.activeElement === input) {
-      updateCaretRef.current(input);
-    }
-  }, [activeType]);
+  const detachSelectionListener = () => {
+    selectionCleanupRef.current?.();
+    selectionCleanupRef.current = null;
+  };
+
+  // The global selection listener is only needed while this input is focused.
+  const attachSelectionListener = () => {
+    if (selectionCleanupRef.current) return;
+    const handleSelectionChange = () => {
+      const input = inputRef.current;
+      if (input && document.activeElement === input) scheduleCaretUpdate(input);
+    };
+    document.addEventListener("selectionchange", handleSelectionChange);
+    selectionCleanupRef.current = () =>
+      document.removeEventListener("selectionchange", handleSelectionChange);
+  };
 
   useEffect(() => {
     const input = inputRef.current;
     const container = containerRef.current;
     if (!input || !container) return;
 
-    const updateCaretIfFocused = () => {
-      if (document.activeElement === input) {
-        updateCaretRef.current(input);
-      }
+    const refreshCaret = () => {
+      metricsRef.current = null;
+      if (document.activeElement === input) scheduleCaretUpdate(input);
     };
 
-    const handleSelectionChange = () => {
-      if (document.activeElement !== input) return;
-
-      requestAnimationFrame(() => {
-        if (document.activeElement === input) {
-          updateCaretRef.current(input);
-        }
-      });
-    };
-
-    document.addEventListener("selectionchange", handleSelectionChange);
-    document.fonts.addEventListener("loadingdone", updateCaretIfFocused);
-    void document.fonts.ready.then(updateCaretIfFocused);
-    input.addEventListener("scroll", updateCaretIfFocused);
+    document.fonts.addEventListener("loadingdone", refreshCaret);
+    void document.fonts.ready.then(refreshCaret);
+    input.addEventListener("scroll", refreshCaret);
 
     const resizeObserver =
-      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateCaretIfFocused);
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(refreshCaret);
     resizeObserver?.observe(container);
 
-    updateCaretIfFocused();
+    refreshCaret();
 
     return () => {
-      document.removeEventListener("selectionchange", handleSelectionChange);
-      document.fonts.removeEventListener("loadingdone", updateCaretIfFocused);
-      input.removeEventListener("scroll", updateCaretIfFocused);
+      document.fonts.removeEventListener("loadingdone", refreshCaret);
+      input.removeEventListener("scroll", refreshCaret);
       resizeObserver?.disconnect();
+      detachSelectionListener();
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     };
-  }, []);
+  }, [scheduleCaretUpdate]);
+
+  useEffect(() => {
+    metricsRef.current = null;
+    const input = inputRef.current;
+    if (input && document.activeElement === input) scheduleCaretUpdate(input);
+  }, [activeType, scheduleCaretUpdate]);
+
+  useEffect(() => {
+    const input = inputRef.current;
+    if (input && document.activeElement === input) scheduleCaretUpdate(input);
+  }, [inputValue, scheduleCaretUpdate]);
 
   return (
     <div className={cn("smooth-input-shell smooth-input-shell--animated", wrapperClassName)}>
@@ -229,18 +248,17 @@ const SmoothInput = ({
           onChange={(e) => {
             if (!isControlled) setInternalValue(e.target.value);
             onChange?.(e);
-            requestAnimationFrame(() => {
-              updateCaretRef.current(e.target);
-            });
+            scheduleCaretUpdate(e.target);
           }}
           onFocus={(e) => {
             onFocus?.(e);
-            const target = e.currentTarget;
-            requestAnimationFrame(() => {
-              updateCaretRef.current(target);
-            });
+            attachSelectionListener();
+            metricsRef.current = null;
+            scheduleCaretUpdate(e.currentTarget);
           }}
           onBlur={(e) => {
+            detachSelectionListener();
+            metricsRef.current = null;
             if (caretRef.current) caretRef.current.style.opacity = "0";
             onBlur?.(e);
           }}

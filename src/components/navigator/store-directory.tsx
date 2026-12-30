@@ -8,6 +8,13 @@ type StoreHoursStatus = {
   detail: string;
 };
 
+const STORE_TIME_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Kolkata",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
 function toMinutes(time: string) {
   const match = time.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
   if (!match) return null;
@@ -26,12 +33,7 @@ function getStoreHoursStatus(store: StoreDirectoryEntry, now: Date): StoreHoursS
     return { isOpen: false, label: "Hours unavailable", detail: store.hours };
   }
 
-  const localTimeParts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Kolkata",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(now);
+  const localTimeParts = STORE_TIME_FORMATTER.formatToParts(now);
   const localHour = Number(localTimeParts.find((part) => part.type === "hour")?.value);
   const localMinute = Number(localTimeParts.find((part) => part.type === "minute")?.value);
   const currentMinutes = localHour * 60 + localMinute;

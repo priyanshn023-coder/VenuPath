@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -58,14 +58,24 @@ export function MapView({ product = "", all = false }: { product?: string; all?:
         .filter((item): item is (typeof visibleProducts)[number] => Boolean(item)),
     [layout, visibleProducts],
   );
-  const routeMetrics = getRouteMetrics(visibleProducts, layout);
-  const suggestions = query ? searchProducts(products, query).slice(0, 5) : [];
+  const routeMetrics = useMemo(
+    () => getRouteMetrics(visibleProducts, layout),
+    [visibleProducts, layout],
+  );
+  const suggestions = useMemo(
+    () => (query ? searchProducts(products, query).slice(0, 5) : []),
+    [products, query],
+  );
   const singleSelected = selected.length === 1 ? selected[0] : undefined;
-  const displayedShelf = exploreSelection
-    ? shelf
-    : singleSelected
-      ? { aisle: singleSelected.aisle, shelf: singleSelected.shelf }
-      : null;
+  const displayedShelf = useMemo(
+    () =>
+      exploreSelection
+        ? shelf
+        : singleSelected
+          ? { aisle: singleSelected.aisle, shelf: singleSelected.shelf }
+          : null,
+    [exploreSelection, shelf, singleSelected],
+  );
   const displayedAisle = exploreSelection ? selectedAisle : (singleSelected?.aisle ?? null);
   const selectionTitle = exploreSelection
     ? shelf
@@ -79,19 +89,19 @@ export function MapView({ product = "", all = false }: { product?: string; all?:
         : `Shopping route · ${visibleProducts.length} stops`
       : "Find your way around";
 
-  const selectShelf = (aisle: number, shelfNumber: number) => {
+  const selectShelf = useCallback((aisle: number, shelfNumber: number) => {
     setShelf({ aisle, shelf: shelfNumber });
     setSelectedAisle(aisle);
     setExploreSelection(true);
     setNavigationStarted(false);
-  };
+  }, []);
 
-  const selectAisle = (aisle: number) => {
+  const selectAisle = useCallback((aisle: number) => {
     setShelf(null);
     setSelectedAisle(aisle);
     setExploreSelection(true);
     setNavigationStarted(false);
-  };
+  }, []);
 
   return (
     <>
