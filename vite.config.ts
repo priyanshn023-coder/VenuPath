@@ -16,7 +16,9 @@ export default defineConfig({
     },
   },
   nitro: {
-    preset: "node-server",
+    // The Vercel preset emits the Build Output API directory (.vercel/output) that
+    // Vercel deploys; local dev/preview keeps the standalone node server.
+    preset: process.env.VERCEL ? "vercel" : "node-server",
   },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
