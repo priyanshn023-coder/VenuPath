@@ -24,7 +24,7 @@ import { getLocation } from "@/data/store-layout";
 import { searchProducts } from "@/services/mock-data";
 import { CategoryIcon } from "./category-icon";
 import { StoreMap } from "./store-map";
-import { Breadcrumb } from "./customer-views";
+import { Breadcrumb } from "./breadcrumb";
 import { toast } from "sonner";
 import {
   getProductImageUrl,
@@ -54,6 +54,8 @@ function ProductImageField({
           <img
             src={imageUrl}
             alt="Product image preview"
+            loading="lazy"
+            decoding="async"
             className="h-20 w-20 rounded-md border object-cover"
           />
         ) : (
@@ -312,7 +314,7 @@ export function ProductManagement() {
               <tr key={p.id}>
                 <td>
                   <div className="flex items-center gap-3">
-                    <img src={p.image} alt="" />
+                    <img src={p.image} alt="" loading="lazy" decoding="async" />
                     <div className="font-medium">
                       {p.name}
                       <p className="mt-1 text-[10px] font-normal text-muted-foreground">

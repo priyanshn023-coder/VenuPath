@@ -21,7 +21,8 @@ import {
   saveShoppingList,
   updateAccountProfile,
 } from "@/services/supabase-data";
-import { getSupabaseClient } from "@/lib/supabase";
+import { loadSupabaseClient } from "@/lib/supabase-client";
+import { clearCatalogCache, readCatalogCache, writeCatalogCache } from "@/services/catalog-cache";
 import type { UserRole } from "@/lib/database.types";
 
 type CatalogStatus = "loading" | "ready" | "preview" | "error";
@@ -109,62 +110,73 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
     setList(listRef.current);
     localStorage.removeItem("dmart-demo-user");
 
-    let client;
-    try {
-      client = getSupabaseClient();
-    } catch (error) {
-      if (active) {
+    // Reuse a recent catalog snapshot for this tab instead of re-querying all seven tables.
+    const cachedCatalog = readCatalogCache();
+    if (cachedCatalog) {
+      setProducts(cachedCatalog.snapshot.products);
+      setCategories(cachedCatalog.snapshot.categories);
+      setLayout(cachedCatalog.snapshot.layout);
+      setCatalogStatus("ready");
+    }
+
+    let subscription: { unsubscribe: () => void } | null = null;
+
+    void loadSupabaseClient()
+      .then((client) => {
+        if (!active) return;
+
+        subscription = client.auth.onAuthStateChange((_event, session) => {
+          if (active) setAuthUser(session?.user ?? null);
+        }).data.subscription;
+
+        if (!cachedCatalog?.fresh) {
+          void fetchCatalogSnapshot()
+            .then((snapshot) => {
+              if (!active) return;
+              setProducts(snapshot.products);
+              setCategories(snapshot.categories);
+              setLayout(snapshot.layout);
+              setCatalogStatus("ready");
+              setCatalogError(null);
+              writeCatalogCache(snapshot);
+            })
+            .catch((error: unknown) => {
+              if (!active) return;
+              if (!cachedCatalog) {
+                setProducts([]);
+                setCategories([]);
+                setCatalogStatus("error");
+              }
+              setCatalogError(errorMessage(error));
+            });
+        }
+
+        void client.auth
+          .getSession()
+          .then(({ data, error }) => {
+            if (error) throw error;
+            if (active) {
+              setAuthUser(data.session?.user ?? null);
+              setAuthReady(true);
+            }
+          })
+          .catch((error: unknown) => {
+            if (!active) return;
+            setCatalogError(errorMessage(error));
+            setAuthReady(true);
+            toast.error(`Could not restore your Supabase session: ${errorMessage(error)}`);
+          });
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
         setCatalogStatus("preview");
         setCatalogError(errorMessage(error));
         setAuthReady(true);
-      }
-      return () => {
-        active = false;
-      };
-    }
-
-    const {
-      data: { subscription },
-    } = client.auth.onAuthStateChange((_event, session) => {
-      if (active) setAuthUser(session?.user ?? null);
-    });
-
-    void fetchCatalogSnapshot()
-      .then((snapshot) => {
-        if (!active) return;
-        setProducts(snapshot.products);
-        setCategories(snapshot.categories);
-        setLayout(snapshot.layout);
-        setCatalogStatus("ready");
-        setCatalogError(null);
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setProducts([]);
-        setCategories([]);
-        setCatalogStatus("error");
-        setCatalogError(errorMessage(error));
-      });
-
-    void client.auth
-      .getSession()
-      .then(({ data, error }) => {
-        if (error) throw error;
-        if (active) {
-          setAuthUser(data.session?.user ?? null);
-          setAuthReady(true);
-        }
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setCatalogError(errorMessage(error));
-        setAuthReady(true);
-        toast.error(`Could not restore your Supabase session: ${errorMessage(error)}`);
       });
 
     return () => {
       active = false;
-      subscription.unsubscribe();
+      subscription?.unsubscribe();
     };
   }, []);
 
@@ -277,7 +289,8 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
     catalogError,
     layout,
     signUp: async (email, password, displayName) => {
-      const { data, error } = await getSupabaseClient().auth.signUp({
+      const client = await loadSupabaseClient();
+      const { data, error } = await client.auth.signUp({
         email,
         password,
         options: { data: { display_name: displayName } },
@@ -286,7 +299,8 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
       return !data.session;
     },
     signIn: async (email, password) => {
-      const { data, error } = await getSupabaseClient().auth.signInWithPassword({
+      const client = await loadSupabaseClient();
+      const { data, error } = await client.auth.signInWithPassword({
         email,
         password,
       });
@@ -301,11 +315,13 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
     },
     signOut: async () => {
       await listSaveQueue.current;
-      const { error } = await getSupabaseClient().auth.signOut();
+      const client = await loadSupabaseClient();
+      const { error } = await client.auth.signOut();
       if (error) throw error;
     },
     resetPassword: async (email) => {
-      const { error } = await getSupabaseClient().auth.resetPasswordForEmail(email, {
+      const client = await loadSupabaseClient();
+      const { error } = await client.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/login`,
       });
       if (error) throw error;
@@ -348,6 +364,7 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
           coordinates: getLocation(product.aisle, product.shelf, layout.shelves),
         };
         await persistProduct(normalizedProduct);
+        clearCatalogCache();
         setProducts((current) => {
           const existing = current.some((item) => item.id === product.id);
           return existing
@@ -364,6 +381,7 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
       try {
         requireAdmin();
         await archiveProduct(id);
+        clearCatalogCache();
         setProducts((current) =>
           current.map((product) => (product.id === id ? { ...product, isActive: false } : product)),
         );
@@ -377,6 +395,7 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
       try {
         requireAdmin();
         await persistCategory(category);
+        clearCatalogCache();
         setCategories((current) => {
           const existing = current.some((item) => item.id === category.id);
           return existing
@@ -396,6 +415,7 @@ export function NavigatorProvider({ children }: { children: ReactNode }) {
           throw new Error("Reassign products before deleting this category.");
         }
         await persistCategoryDelete(id);
+        clearCatalogCache();
         setCategories((current) => current.filter((category) => category.id !== id));
         return true;
       } catch (error) {

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ShoppingListView } from "@/components/navigator/customer-views";
+import { ShoppingListView } from "@/components/navigator/shopping-list-view";
 import { pageHead } from "@/lib/page-head";
 export const Route = createFileRoute("/shopping-list")({
   head: () =>

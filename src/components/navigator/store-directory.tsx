@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronDown, MapPin } from "lucide-react";
 import { storeDirectory, type StoreDirectoryEntry, type StoreInfo } from "@/data/store-layout";
 
@@ -58,7 +57,6 @@ export function StoreDirectory({
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
-  const reduceMotion = useReducedMotion();
   const directoryStores = storeDirectory.some((store) => store.id === currentStore.id)
     ? storeDirectory.map((store) =>
         store.id === currentStore.id ? { ...store, ...currentStore } : store,
@@ -108,71 +106,56 @@ export function StoreDirectory({
           <span className="store-directory-name">{currentStore.name}</span>
           <span className="store-directory-address">{currentStore.address}</span>
         </span>
-        <motion.span
-          className="store-directory-chevron"
-          aria-hidden="true"
-          animate={{ rotate: open ? 180 : 0 }}
-          transition={{ duration: reduceMotion ? 0.01 : 0.18, ease: "easeOut" }}
-        >
+        <span className={`store-directory-chevron${open ? " is-open" : ""}`} aria-hidden="true">
           <ChevronDown size={14} />
-        </motion.span>
+        </span>
       </button>
-      <AnimatePresence>
-        {open && (
-          <motion.section
-            id={panelId}
-            className="store-directory-panel"
-            aria-label="DMart stores in Indore"
-            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -5, scale: 0.985 }}
-            transition={{ duration: reduceMotion ? 0.01 : 0.18, ease: "easeOut" }}
-          >
-            <div className="store-directory-heading">
-              <div>
-                <h2>DMart stores</h2>
-                <p>{directoryStores.length} configured locations in Indore</p>
-              </div>
-              <span className="store-directory-hours-label">Hours-based status</span>
+      {open && (
+        <section id={panelId} className="store-directory-panel" aria-label="DMart stores in Indore">
+          <div className="store-directory-heading">
+            <div>
+              <h2>DMart stores</h2>
+              <p>{directoryStores.length} configured locations in Indore</p>
             </div>
-            <ul className="store-directory-list">
-              {directoryStores.map((store) => {
-                const status = getStoreHoursStatus(store, now);
-                const isCurrentStore = store.id === currentStore.id;
+            <span className="store-directory-hours-label">Hours-based status</span>
+          </div>
+          <ul className="store-directory-list">
+            {directoryStores.map((store) => {
+              const status = getStoreHoursStatus(store, now);
+              const isCurrentStore = store.id === currentStore.id;
 
-                return (
-                  <li
-                    className={`store-directory-item${isCurrentStore ? " is-current" : ""}`}
-                    key={store.id}
-                  >
-                    <span className="store-directory-icon" aria-hidden="true">
-                      <MapPin size={16} />
+              return (
+                <li
+                  className={`store-directory-item${isCurrentStore ? " is-current" : ""}`}
+                  key={store.id}
+                >
+                  <span className="store-directory-icon" aria-hidden="true">
+                    <MapPin size={16} />
+                  </span>
+                  <span className="store-directory-item-copy">
+                    <span className="store-directory-item-name">{store.name}</span>
+                    <span className="store-directory-item-address">{store.address}</span>
+                    {isCurrentStore && (
+                      <span className="store-directory-current">Current store</span>
+                    )}
+                  </span>
+                  <span className="store-directory-status-copy">
+                    <span
+                      className={`store-directory-status${status.isOpen ? " is-open" : " is-closed"}`}
+                    >
+                      <span aria-hidden="true" /> {status.label}
                     </span>
-                    <span className="store-directory-item-copy">
-                      <span className="store-directory-item-name">{store.name}</span>
-                      <span className="store-directory-item-address">{store.address}</span>
-                      {isCurrentStore && (
-                        <span className="store-directory-current">Current store</span>
-                      )}
-                    </span>
-                    <span className="store-directory-status-copy">
-                      <span
-                        className={`store-directory-status${status.isOpen ? " is-open" : " is-closed"}`}
-                      >
-                        <span aria-hidden="true" /> {status.label}
-                      </span>
-                      <span className="store-directory-status-detail">{status.detail}</span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-            <p className="store-directory-footnote">
-              Status is calculated from the configured sample hours, not a live store feed.
-            </p>
-          </motion.section>
-        )}
-      </AnimatePresence>
+                    <span className="store-directory-status-detail">{status.detail}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="store-directory-footnote">
+            Status is calculated from the configured sample hours, not a live store feed.
+          </p>
+        </section>
+      )}
     </div>
   );
 }

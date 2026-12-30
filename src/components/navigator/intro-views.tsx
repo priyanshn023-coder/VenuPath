@@ -11,7 +11,7 @@ import {
   Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import banner from "@/assets/dmart-banner.png";
+import { HeroBannerImage } from "./hero-banner-image";
 const features = [
   {
     icon: Search,
@@ -35,7 +35,7 @@ export function WelcomeView() {
   return (
     <>
       <section className="welcome-hero">
-        <img src={banner} alt="Fresh grocery basket with everyday supermarket essentials" />
+        <HeroBannerImage alt="Fresh grocery basket with everyday supermarket essentials" priority />
         <div className="welcome-copy">
           <div className="banner-kicker">
             <Navigation size={14} />

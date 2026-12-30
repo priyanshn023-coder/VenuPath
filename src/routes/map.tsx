@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { MapView } from "@/components/navigator/customer-views";
+import { MapView } from "@/components/navigator/map-view";
 import { pageHead } from "@/lib/page-head";
 export const Route = createFileRoute("/map")({
   validateSearch: (s: Record<string, unknown>): { product?: string; all?: boolean } => ({

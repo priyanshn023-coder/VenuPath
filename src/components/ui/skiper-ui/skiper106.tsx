@@ -1,7 +1,6 @@
 "use client";
 
 // Skiper UI Skiper106, adapted with attribution: https://skiper-ui.com/v1/skiper106
-import { motion, useMotionValue, useReducedMotion, useSpring } from "framer-motion";
 import { type ComponentPropsWithoutRef, useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
@@ -43,20 +42,20 @@ const SmoothInput = ({
   ...props
 }: SmoothInputProps) => {
   const [internalValue, setInternalValue] = useState(String(defaultValue ?? ""));
-  const caretX = useMotionValue(0);
-  const caretOpacity = useMotionValue(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const measureRef = useRef<HTMLSpanElement>(null);
-  const prefersReducedMotion = useReducedMotion();
+  const caretRef = useRef<HTMLDivElement>(null);
 
   const isControlled = value !== undefined;
-  const springCaretX = useSpring(
-    caretX,
-    prefersReducedMotion
-      ? { stiffness: 10000, damping: 100, mass: 0.1 }
-      : { stiffness: 500, damping: 30, mass: 0.5 },
-  );
+
+  const setCaretX = (x: number) => {
+    if (caretRef.current) caretRef.current.style.transform = `translateX(${x}px)`;
+  };
+
+  const setCaretOpacity = (opacity: number) => {
+    if (caretRef.current) caretRef.current.style.opacity = String(opacity);
+  };
 
   const inputValue = isControlled ? String(value) : internalValue;
   const activeType = type;
@@ -149,20 +148,18 @@ const SmoothInput = ({
     const maxX = target.clientWidth - paddingRight;
     const isCaretVisible = caretPosition >= minX && caretPosition <= maxX + 1;
 
-    caretX.set(Math.min(caretPosition, maxX));
+    setCaretX(Math.min(caretPosition, maxX));
 
     if (!isCaretVisible || hasSelection) {
-      caretOpacity.set(0);
+      setCaretOpacity(0);
       return;
     }
 
-    caretOpacity.set(1);
+    setCaretOpacity(1);
   };
 
   const updateCaretRef = useRef(updateCaretFromInput);
   updateCaretRef.current = updateCaretFromInput;
-  const caretOpacityRef = useRef(caretOpacity);
-  caretOpacityRef.current = caretOpacity;
 
   useEffect(() => {
     const input = inputRef.current;
@@ -244,15 +241,12 @@ const SmoothInput = ({
             });
           }}
           onBlur={(e) => {
-            caretOpacityRef.current.set(0);
+            if (caretRef.current) caretRef.current.style.opacity = "0";
             onBlur?.(e);
           }}
         />
         <span ref={measureRef} aria-hidden className="smooth-input-measure" />
-        <motion.div
-          className="smooth-input-caret"
-          style={{ x: springCaretX, opacity: caretOpacity }}
-        />
+        <div ref={caretRef} aria-hidden className="smooth-input-caret" />
       </div>
     </div>
   );

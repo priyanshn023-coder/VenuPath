@@ -1,10 +1,11 @@
 @import "tailwindcss" source(none);
 @import "tw-animate-css";
+@import "./styles/fonts.css";
 @source "../src";
 @custom-variant dark (&:is(.dark *));
 @theme inline {
-  --font-sans: "DM Sans", sans-serif;
-  --font-display: "Manrope", sans-serif;
+  --font-sans: "DM Sans Variable", "DM Sans", sans-serif;
+  --font-display: "Manrope Variable", "Manrope", sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -164,6 +165,46 @@
   letter-spacing: 1.7px;
   font-weight: 600;
 }
+.sidebar-tip {
+  position: relative;
+  display: inline-block;
+  cursor: default;
+}
+.sidebar-tip-content {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  white-space: nowrap;
+  box-shadow: var(--shadow-popover);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-2px);
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease,
+    visibility 120ms;
+  pointer-events: none;
+}
+.sidebar-tip:hover .sidebar-tip-content,
+.sidebar-tip:focus-visible .sidebar-tip-content {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-tip-content {
+    transition: none;
+  }
+}
 .nav-link {
   display: flex;
   align-items: center;
@@ -250,7 +291,9 @@
   color: var(--foreground);
   text-align: left;
   cursor: pointer;
-  transition: border-color 160ms ease, background-color 160ms ease;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
 }
 .store-directory-trigger:hover,
 .store-directory-trigger[aria-expanded="true"] {
@@ -285,6 +328,10 @@
   display: inline-flex;
   flex: none;
   color: var(--muted-foreground);
+  transition: transform 180ms ease-out;
+}
+.store-directory-chevron.is-open {
+  transform: rotate(180deg);
 }
 .store-directory-panel {
   position: absolute;
@@ -299,6 +346,17 @@
   color: var(--foreground);
   box-shadow: var(--shadow-popover);
   transform-origin: top left;
+  animation: store-directory-panel-in 180ms ease-out;
+}
+@keyframes store-directory-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 .store-directory-heading {
   display: flex;
@@ -345,7 +403,9 @@
   padding: 9px 10px;
   border: 1px solid transparent;
   border-radius: 8px;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
 }
 .store-directory-item.is-current {
   border-color: var(--border);
@@ -431,6 +491,12 @@
 @media (prefers-reduced-motion: reduce) {
   .store-directory-trigger {
     transition: none;
+  }
+  .store-directory-chevron {
+    transition: none;
+  }
+  .store-directory-panel {
+    animation: none;
   }
 }
 .header-search {
@@ -970,6 +1036,13 @@
 .map-surface .react-transform-component {
   align-items: center;
   justify-content: center;
+}
+.map-surface-static {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
 }
 .store-svg {
   width: 100%;
@@ -2324,6 +2397,18 @@
   border-radius: 2px;
   background: var(--primary);
   pointer-events: none;
+  opacity: 0;
+  transform: translateX(0);
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 120ms linear;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .smooth-input-caret {
+    transition: none;
+  }
 }
 
 .hero-search-field {
@@ -3755,7 +3840,12 @@
 .navigator-search-banner::after {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, oklch(0.19 0.06 152 / 0.96) 0%, oklch(0.2 0.06 152 / 0.86) 46%, oklch(0.2 0.06 152 / 0.1) 100%);
+  background: linear-gradient(
+    90deg,
+    oklch(0.19 0.06 152 / 0.96) 0%,
+    oklch(0.2 0.06 152 / 0.86) 46%,
+    oklch(0.2 0.06 152 / 0.1) 100%
+  );
   content: "";
 }
 
@@ -3781,7 +3871,9 @@
   border: 1px solid oklch(1 0 0 / 0.4);
   border-radius: 11px;
   box-shadow: 0 10px 26px oklch(0.18 0.04 150 / 0.16);
-  transition: box-shadow 180ms ease, transform 180ms ease;
+  transition:
+    box-shadow 180ms ease,
+    transform 180ms ease;
 }
 
 .navigator-search-form:focus-within {
@@ -3793,7 +3885,10 @@
 .dashboard-destination-panel {
   border-radius: 17px;
   box-shadow: 0 8px 26px oklch(0.25 0.025 150 / 0.045);
-  transition: box-shadow 200ms ease, border-color 200ms ease, transform 200ms ease;
+  transition:
+    box-shadow 200ms ease,
+    border-color 200ms ease,
+    transform 200ms ease;
 }
 
 .dashboard-map-panel:hover,
@@ -3824,7 +3919,10 @@
 .dashboard-map-footer > a,
 .destination-actions button,
 .quick-action {
-  transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
 }
 
 .dashboard-map-footer > a:hover {
@@ -3844,7 +3942,9 @@
 
 .destination-location > div {
   border: 1px solid oklch(0.91 0.024 145);
-  transition: transform 160ms ease, background-color 160ms ease;
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease;
 }
 
 .destination-location > div:hover {
@@ -3866,7 +3966,9 @@
 .howto-step {
   border: 1px solid oklch(0.9 0.035 145);
   font-weight: 750;
-  transition: transform 160ms ease, background-color 160ms ease;
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease;
 }
 
 .dashboard-howto > div:hover .howto-step {
